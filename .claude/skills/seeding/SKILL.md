@@ -9,6 +9,39 @@ Phân vai: **BẠN (AI)** học máy trạng thái của app + quyết chuỗi; 
 (`apidiscovery.skills.data_seeder.SeedingPlanner`) tính đường đi tối ưu (toán đồ thị
 §4.6); **tool** `.claude/skills/seeding/seed_step.py` gửi từng transition.
 
+## 0. Phủ ĐỦ CÁC LOẠI bản ghi theo ô điều kiện SEARCH ⭐
+Ô điều kiện search (status, type, người tạo, thời gian…) để lộ CÁC LOẠI bản ghi cần có
+để test đầy đủ. Mục tiêu: mỗi giá trị lọc quan trọng phải có ≥1 bản ghi → mới sang việc khác.
+
+**B1 — Phân tích độ phủ** (tool, generic; Git Bash cần `MSYS_NO_PATHCONV=1` vì path `/api/...`):
+```bash
+MSYS_NO_PATHCONV=1 python .claude/skills/seeding/coverage_seed.py --run-dir "$RUN_DIR" \
+  --base-url <URL> --role admin --resource /api/<resource>      # bỏ --resource -> tự dò
+```
+Rút chiều phân loại từ: query-param đã thấy (`?status=`), `/search/facets`, lỗi enum
+(`status must be ...`), và **action lifecycle** (`/approve`→approved, `/reject`→rejected…).
+Ghi `seed_coverage.json`: `gaps` (field→giá trị THIẾU), `lifecycle_actions` (endpoint để lái).
+
+**B2 — Tạo loại còn thiếu** (lặp tới khi `missing_total = 0`):
+- **Field ĐƠN** (type/category/priority…): thêm `--fill` → tool PATCH bản ghi sẵn có sang
+  giá trị thiếu (edit order sẵn có). Hoặc tạo bản ghi mới với field = giá trị đó.
+- **Field VÒNG ĐỜI** (status/state — role-gated): KHÔNG sửa thẳng. **Suy luận đa-role**
+  từ `lifecycle_actions` + ai được phép làm bước nào, rồi lái bằng `seed_step.py`:
+  - cần `approved` → user tạo → (manager) `/approve`.
+  - cần `rejected` → user tạo → (manager) `/reject`.
+  - cần `issued` → …→ approve → (admin) `/issue`. `accepted` → …→ (user) `/accept`.
+  - Dùng ĐÚNG account cho từng bước (xem §role bên dưới); nếu record sẵn có đang ở state
+    trước đó thì drive tiếp từ đó thay vì tạo mới.
+- **Chiều NGƯỜI TẠO**: tạo bản ghi bằng CÁC account khác nhau để phủ đủ "creator".
+
+**B3 — Kiểm lại**: chạy lại B1; `missing_total = 0` → xong. Còn thiếu mà là `external`
+(webhook/duyệt tay) → báo GAP.
+
+### Chọn account theo từng bước (suy luận)
+Luồng khó ví dụ *user tạo order → manager approve/reject → admin view/print*: đọc
+`api_map`/observations xem endpoint mỗi action yêu cầu role nào (403 = sai role), rồi
+gán account `rank` phù hợp (thấp nhất đủ quyền). Account lấy từ `runs/<slug>/accounts.json`.
+
 ## 1. Học STG của app (phán đoán — việc của BẠN)
 - Liệt kê bản ghi: `GET` list endpoint, đọc trường `status` → tập **state** thật.
 - Đọc tên action (`submit/review/approve/issue/accept`) + message lỗi (kể cả tiếng Việt)

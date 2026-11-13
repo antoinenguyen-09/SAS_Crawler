@@ -100,6 +100,8 @@ python .claude/skills/request-synthesizer/synth.py --run-dir "$RUN_DIR" --base-u
 ```
 - (b) **seeding** cho endpoint điều kiện theo state: skill `seeding` → học STG, drive bản
   ghi qua chuỗi đa-role (tạo→duyệt→approve→…) để mở khoá; làm cho MỌI entity có lifecycle.
+  **Phủ đủ LOẠI bản ghi** theo ô điều kiện search: `coverage_seed.py` tìm field/giá trị
+  còn thiếu (status/type…) → tạo đủ (edit field đơn / lái lifecycle đa-role). Xem skill `seeding` §0.
 - (c) **Fallback BROWSER** khi synth không ra 2xx cho một POST/PUT: lái UI thực hiện đúng
   hành động đó (form/wizard) bằng `ui-crawler`/Playwright → UI gửi body ĐÚNG → crawl bắt
   vào `bodies.json` → synth replay. Dùng khi đoán body kiểu GET vẫn 422.
