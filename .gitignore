@@ -1,0 +1,17 @@
+# Output các lần chạy (cô lập theo target/ngày-giờ) — không commit.
+runs/
+
+# File account thật (chứa username/role thật) — chỉ commit accounts.example.json.
+accounts.json
+accounts.*.json
+!accounts.example.json
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.venv/
+venv/

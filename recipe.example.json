@@ -1,0 +1,9 @@
+{
+  "type": "http_json",
+  "path": "/api/auth/login",
+  "method": "POST",
+  "body": { "email": "{username}", "password": "{secret}" },
+  "token_json_path": "access_token",
+  "auth_header": "Authorization",
+  "auth_scheme": "Bearer"
+}

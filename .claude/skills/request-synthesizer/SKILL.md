@@ -1,0 +1,32 @@
+---
+name: request-synthesizer
+description: GỌI các endpoint mutating (POST/PUT/PATCH/DELETE) — resolve id thật từ GET list, sinh body hợp lệ, tự sửa theo lỗi 422. Có script co-located synth.py chạy tự động cả loạt; phần tinh (body đặc thù, đọc lỗi tiếng Việt) do AI. Dùng để nâng "gọi được" chứ không chỉ GET.
+---
+
+# request-synthesizer — gọi endpoint mutating (§2)
+
+## Chạy tự động cả loạt (phần cơ học)
+```bash
+python .claude/skills/request-synthesizer/synth.py --run-dir "$RUN_DIR" --base-url <URL> --role admin
+```
+synth.py: gom id thật từ GET-list → fill `{id}` → gửi body kitchen-sink → nếu 422 thì
+thêm field thiếu (nêu trong lỗi) rồi gửi lại. In: 2xx / denied / precond / còn-422.
+
+## Phần tinh (phán đoán — việc của BẠN, cho các endpoint synth còn 422/precond)
+
+## Việc cần làm
+1. **Resolve biến path**: endpoint `/documents/{id}` → lấy `id` thật từ `GET /documents`
+   (hoặc từ bản ghi vừa seed). Không bịa id ngẫu nhiên.
+2. **Điền body hợp lệ**: đọc lỗi `422/validation` để biết field bắt buộc; điền giá trị đạt
+   validation (phán đoán theo tên field + context app).
+3. **Chọn lớp param (param_class)** để không nổ tổ hợp: `owned_object` vs `other_object`
+   (cho BOLA), bật/tắt `?include=deleted`. Dùng covering arrays t-wise nếu nhiều param.
+4. **Gửi** bằng seed_step:
+   ```bash
+   python .claude/skills/seeding/seed_step.py --run-dir "$RUN_DIR" --base-url <URL> \
+     --role <R> --method POST --path /documents --body '{"title":"X","type":"contract"}'
+   ```
+
+## Lưu ý
+- Lỗi `422` → sửa body rồi thử lại (đây là validation, không phải authz/precondition).
+- Với BOLA: tạo object của 2 chủ khác nhau để authz-matrix test chéo.

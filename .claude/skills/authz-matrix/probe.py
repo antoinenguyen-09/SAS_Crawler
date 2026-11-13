@@ -1,0 +1,121 @@
+"""authz-matrix — replay HTTP mỗi endpoint × mỗi role, ghi ObservationRow.
+
+Chạy: python .claude/skills/authz-matrix/probe.py --run-dir ... --base-url ... --roles a,b,c
+Phân loại outcome ở apidiscovery.httpkit.classify (được test).
+"""
+import sys
+import pathlib
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+import argparse
+import re
+from urllib.parse import urljoin, urlsplit
+
+from apidiscovery.httpkit import auth_header, classify
+from apidiscovery.models.observation import ObservationRow
+from apidiscovery.runstore import RunStore
+from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
+from apidiscovery.targetkit import load_target_config
+
+_LIST_EPS = ["/api/projects", "/api/tasks", "/api/documents", "/api/users",
+             "/api/invoices", "/api/billing/invoices", "/api/approvals",
+             "/api/workflows/requests", "/api/files", "/api/reports", "/api/team"]
+_ID_SEG = re.compile(r"^(\{[^}]+\}|\d+|[a-zA-Z]+-\d+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{20,})$")
+
+
+def _collect_id_pool(client, base, headers):
+    """Gom id thật theo resource từ GET-list (để resolve /x/{id})."""
+    pool = {}
+    for ep in _LIST_EPS:
+        res = ep.rsplit("/", 1)[-1]
+        try:
+            data = client.get(urljoin(base + "/", ep.lstrip("/")), headers=headers).json()
+        except Exception:
+            continue
+        items = data.get("items") or data.get("data") or (data if isinstance(data, list) else [])
+        ids = [it["id"] for it in items if isinstance(it, dict) and "id" in it]
+        if ids:
+            pool[res] = ids
+    return pool
+
+
+def _resolve_url(base, path, pool):
+    """Thay segment ID (bất kể {id}/số/prefix) bằng id thật theo resource đứng trước."""
+    segs = [s for s in path.split("/")]
+    out = []
+    for i, s in enumerate(segs):
+        if s and _ID_SEG.match(s):
+            res = out[-1] if out else ""
+            ids = pool.get(res) or next((v for v in pool.values() if v), None)
+            out.append(str(ids[0]) if ids else s)
+        else:
+            out.append(s)
+    return urljoin(base + "/", "/".join(out).lstrip("/"))
+
+
+def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None) -> int:
+    import httpx
+
+    store = RunStore(run_dir)
+    normalizer = EndpointNormalizer(id_hints)
+    endpoints = store.load_endpoints()
+    if max_endpoints:
+        endpoints = endpoints[:max_endpoints]
+    host = urlsplit(base_url).netloc
+    sessions = {r: s for r in roles if (s := store.load_session(r))}
+
+    table = store.load_table()
+    n = 0
+    with httpx.Client(timeout=15, follow_redirects=False) as client:
+        # Pool id thật (dùng session role đầu tiên có quyền cao nhất sẵn có).
+        admin_sess = sessions.get("admin") or next(iter(sessions.values()), None)
+        pool = _collect_id_pool(client, base_url, auth_header(admin_sess)) if admin_sess else {}
+        for ep in endpoints:
+            template = normalizer.templatize(ep)
+            key = (host, template.method.value, template.path_template)
+            # Resolve {id} -> url gọi được thật (quan trọng cho endpoint /x/{id}).
+            call_url = _resolve_url(base_url, template.path_template, pool)
+            for role, session in sessions.items():
+                try:
+                    resp = client.get(call_url, headers=auth_header(session))
+                except Exception:
+                    continue
+                table.add(ObservationRow(
+                    endpoint_template_key=list(key), actor_role=role,
+                    outcome=classify(resp.status_code), status_code=resp.status_code))
+                n += 1
+    store.save_table(table)
+    return n
+
+
+def main(argv=None) -> None:
+    p = argparse.ArgumentParser(prog="authz-matrix")
+    p.add_argument("--run-dir", required=True)
+    p.add_argument("--base-url", required=True)
+    p.add_argument("--roles", required=True)
+    p.add_argument("--max-endpoints", type=int, default=0)
+    p.add_argument("--target-dir")
+    args = p.parse_args(argv)
+
+    roles = [r.strip() for r in args.roles.split(",") if r.strip()]
+    target_dir = args.target_dir or str(pathlib.Path(args.run_dir).parent)
+    id_hints = load_target_config(target_dir).id_hints
+    n = run_probe(args.run_dir, args.base_url, roles, args.max_endpoints, id_hints)
+    import collections
+    import json as _json
+    store = RunStore(args.run_dir)
+    by = collections.Counter(r.outcome.value for r in store.load_table().rows)
+    (pathlib.Path(args.run_dir) / "probe_output.json").write_text(
+        _json.dumps({"observations": n, "roles": roles, "by_outcome": dict(by)},
+                    ensure_ascii=False, indent=2), encoding="utf-8")
+    print("probe: ghi %d observation (%d role) -> probe_output.json" % (n, len(roles)))
+
+
+if __name__ == "__main__":
+    main()

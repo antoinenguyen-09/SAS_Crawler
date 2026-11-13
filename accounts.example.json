@@ -1,0 +1,8 @@
+{
+  "base_url": "http://127.0.0.1:8000",
+  "accounts": [
+    { "role": "admin",   "rank": 3, "username": "admin@demo.local",    "secret_env": "ADMIN_PW" },
+    { "role": "manager", "rank": 2, "username": "manager@demo.local",  "secret_env": "MANAGER_PW" },
+    { "role": "analyst", "rank": 1, "username": "analyst2@demo.local", "secret_env": "ANALYST_PW" }
+  ]
+}

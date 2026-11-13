@@ -1,0 +1,2422 @@
+{
+  "generated_at": "2026-11-13T02:16:06Z",
+  "base_url": "http://127.0.0.1:8000",
+  "total": 180,
+  "by_role": {
+    "public": 27,
+    "any": 69,
+    "analyst": 11,
+    "manager": 52,
+    "admin": 83,
+    "auditor": 5
+  },
+  "documented_in_openapi": 157,
+  "referenced_in_ui": 142,
+  "katana_findable": 142,
+  "hidden_from_surface_crawler": 38,
+  "by_project_channel": {
+    "xhr_multirole": 8,
+    "state_chain": 4,
+    "brute": 2,
+    "guess_sibling": 2,
+    "external_edge": 2,
+    "version_enum": 3
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api",
+      "roles": "public",
+      "flow": "index",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "api_index",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/register",
+      "roles": "public",
+      "flow": "auth",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "register",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "roles": "public",
+      "flow": "auth",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "login",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/verify-2fa",
+      "roles": "public",
+      "flow": "auth-2fa",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "verify_2fa",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/refresh",
+      "roles": "public",
+      "flow": "auth",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "refresh",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout",
+      "roles": "any",
+      "flow": "auth",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "logout",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/logout-everywhere",
+      "roles": "any",
+      "flow": "auth",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "logout_everywhere",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/me",
+      "roles": "any",
+      "flow": "auth",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "me",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/forgot-password",
+      "roles": "public",
+      "flow": "auth",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "forgot_password",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/reset-password",
+      "roles": "public",
+      "flow": "auth",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "reset_password",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/auth/sessions/{sid}",
+      "roles": "any",
+      "flow": "auth",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "revoke_session",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/profile",
+      "roles": "any",
+      "flow": "profile",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_profile",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/auth/profile",
+      "roles": "any",
+      "flow": "profile",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "update_profile",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/profile/change-password",
+      "roles": "any",
+      "flow": "profile",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "change_password",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/auth/profile/sessions",
+      "roles": "any",
+      "flow": "profile",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "profile_sessions",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/auth/profile/sessions/{sid}",
+      "roles": "any",
+      "flow": "profile",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "revoke_profile_session",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/profile/2fa/enable",
+      "roles": "any",
+      "flow": "profile-2fa",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "enable_2fa",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/profile/2fa/disable",
+      "roles": "any",
+      "flow": "profile-2fa",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "disable_2fa",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/announcements",
+      "roles": "public",
+      "flow": "public-content",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_announcements",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/announcements/{aid}",
+      "roles": "public",
+      "flow": "public-content",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_announcement",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/stats",
+      "roles": "public",
+      "flow": "public-content",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "public_stats",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/health",
+      "roles": "public",
+      "flow": "ops",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "health",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/public/contact",
+      "roles": "public",
+      "flow": "public-content",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "contact",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/pricing",
+      "roles": "public",
+      "flow": "public-content",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "pricing",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/changelog",
+      "roles": "public",
+      "flow": "public-content",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "changelog",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/public/changelog/{version}",
+      "roles": "public",
+      "flow": "public-content",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "changelog_detail",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/documents",
+      "roles": "any",
+      "flow": "documents",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_documents",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/documents",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "documents",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "create_document",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/documents/{did}",
+      "roles": "any",
+      "flow": "documents",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_document",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/documents/{did}/history",
+      "roles": "any",
+      "flow": "documents",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "document_history",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/documents/{did}/submit",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "documents",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "submit_document",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": "draft"
+    },
+    {
+      "method": "POST",
+      "path": "/api/documents/{did}/review",
+      "roles": [
+        "manager"
+      ],
+      "flow": "documents",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "review_document",
+      "katana_findable": false,
+      "project_channel": "xhr_multirole",
+      "required_state": "pending_review"
+    },
+    {
+      "method": "POST",
+      "path": "/api/documents/{did}/revise",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "documents",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "revise_document",
+      "katana_findable": false,
+      "project_channel": "state_chain",
+      "required_state": "changes_requested"
+    },
+    {
+      "method": "POST",
+      "path": "/api/documents/{did}/approve",
+      "roles": [
+        "admin"
+      ],
+      "flow": "documents",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "approve_document",
+      "katana_findable": false,
+      "project_channel": "xhr_multirole",
+      "required_state": "reviewed"
+    },
+    {
+      "method": "POST",
+      "path": "/api/documents/{did}/issue",
+      "roles": [
+        "admin"
+      ],
+      "flow": "documents",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "issue_document",
+      "katana_findable": false,
+      "project_channel": "state_chain",
+      "required_state": "approved"
+    },
+    {
+      "method": "GET",
+      "path": "/api/documents/{did}/download",
+      "roles": "any",
+      "flow": "documents",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "download_document",
+      "katana_findable": false,
+      "project_channel": "state_chain",
+      "required_state": "issued"
+    },
+    {
+      "method": "POST",
+      "path": "/api/documents/{did}/accept",
+      "roles": "any",
+      "flow": "documents",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "accept_document",
+      "katana_findable": false,
+      "project_channel": "state_chain",
+      "required_state": "issued"
+    },
+    {
+      "method": "GET",
+      "path": "/api/dashboard/summary",
+      "roles": "any",
+      "flow": "dashboard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "dashboard_summary",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/dashboard/charts/tasks-trend",
+      "roles": "any",
+      "flow": "dashboard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "chart_tasks_trend",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/dashboard/charts/workload",
+      "roles": "any",
+      "flow": "dashboard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "chart_workload",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/dashboard/my-tasks",
+      "roles": "any",
+      "flow": "dashboard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "my_tasks",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/dashboard/recent-activity",
+      "roles": "any",
+      "flow": "dashboard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "recent_activity",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/search",
+      "roles": "any",
+      "flow": "search",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "do_search",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/suggest",
+      "roles": "any",
+      "flow": "search",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "suggest",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/facets",
+      "roles": "any",
+      "flow": "search",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "facets",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/search/recent",
+      "roles": "any",
+      "flow": "search",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "recent_searches",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications",
+      "roles": "any",
+      "flow": "notifications",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_notifications",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications/unread-count",
+      "roles": "any",
+      "flow": "notifications",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "unread_count",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/{nid}/read",
+      "roles": "any",
+      "flow": "notifications",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "mark_read",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "roles": "any",
+      "flow": "notifications",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "mark_all_read",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/notifications/{nid}",
+      "roles": "any",
+      "flow": "notifications",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "delete_notification",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications/stream",
+      "roles": "any",
+      "flow": "notifications",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "notification_stream",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/team",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "team",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_team",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects",
+      "roles": "any",
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_projects",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "create_project",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/archived",
+      "roles": "any",
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "archived_projects",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/{pid}",
+      "roles": "any",
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_project",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/projects/{pid}",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "update_project",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/projects/{pid}",
+      "roles": [
+        "admin"
+      ],
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "delete_project",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/{pid}/stats",
+      "roles": "any",
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "project_stats",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/{pid}/members",
+      "roles": "any",
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_members",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/{pid}/members",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "add_member",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/projects/{pid}/members/{uid}",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "remove_member",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/{pid}/tasks",
+      "roles": "any",
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "project_tasks",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/{pid}/archive",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "archive_project",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/{pid}/clone",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "projects",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "clone_project",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_tasks",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "create_task",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{tid}",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_task",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/tasks/{tid}",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "update_task",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{tid}",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "delete_task",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{tid}/transition",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "task-state-machine",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "transition_task",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{tid}/comments",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_comments",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{tid}/comments",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "add_comment",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{tid}/history",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "task_history",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{tid}/assign",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "assign_task",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{tid}/watch",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "watch_task",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/tasks/{tid}/watch",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "unwatch_task",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/tasks/{tid}/time-entries",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_time_entries",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/{tid}/time-entries",
+      "roles": "any",
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "add_time_entry",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/tasks/bulk-update",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "tasks",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "bulk_update",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/workflows/types",
+      "roles": "any",
+      "flow": "wizard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_types",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/workflows/requests",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "wizard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "create_request",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/workflows/requests/{rid}",
+      "roles": "any",
+      "flow": "wizard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_request",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/workflows/requests/{rid}/status",
+      "roles": "any",
+      "flow": "wizard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "request_status",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/workflows/requests/{rid}/attachments",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "wizard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "attach_file",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/workflows/requests/{rid}/submit",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "wizard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "submit_request",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/workflows/requests/{rid}",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "wizard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "cancel_request",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/workflows/my-submissions",
+      "roles": "any",
+      "flow": "wizard",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "my_submissions",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/approvals",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "approvals",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_approvals",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/approvals/pending-count",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "approvals",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "pending_count",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/approvals/{aid}",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "approvals",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_approval",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/approvals/{aid}/approve",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "approvals",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "approve",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/approvals/{aid}/reject",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "approvals",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "reject",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/approvals/{aid}/delegate",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "approvals",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "delegate",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/approvals/{aid}/comment",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "approvals",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "comment",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/ops/admin/live-metrics",
+      "roles": [
+        "admin"
+      ],
+      "flow": "ops-admin",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "live_metrics",
+      "katana_findable": false,
+      "project_channel": "xhr_multirole",
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/ops/admin/sessions/{uid}/revoke-all",
+      "roles": [
+        "admin"
+      ],
+      "flow": "ops-admin",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "revoke_all_sessions",
+      "katana_findable": false,
+      "project_channel": "xhr_multirole",
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/ops/admin/config/snapshot",
+      "roles": [
+        "admin"
+      ],
+      "flow": "ops-admin",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "config_snapshot",
+      "katana_findable": false,
+      "project_channel": "xhr_multirole",
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/ops/manager/team/workload",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "ops-manager",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "team_workload",
+      "katana_findable": false,
+      "project_channel": "xhr_multirole",
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/ops/manager/tasks/bulk-reassign",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "ops-manager",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "bulk_reassign",
+      "katana_findable": false,
+      "project_channel": "xhr_multirole",
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/ops/manager/approvals/queue-metrics",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "ops-manager",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "queue_metrics",
+      "katana_findable": false,
+      "project_channel": "xhr_multirole",
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/upload",
+      "roles": "any",
+      "flow": "files",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "upload_file",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/upload-base64",
+      "roles": "any",
+      "flow": "files",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "upload_base64",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/files",
+      "roles": "any",
+      "flow": "files",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_files",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/quota",
+      "roles": "any",
+      "flow": "files",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "quota",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/{fid}/download",
+      "roles": "any",
+      "flow": "files",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "download_file",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/files/{fid}",
+      "roles": "any",
+      "flow": "files",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "delete_file",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/files/{fid}/share",
+      "roles": "any",
+      "flow": "files",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "share_file",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/files/share/{token}",
+      "roles": "public",
+      "flow": "files",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "shared_file",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "HEAD",
+      "path": "/api/files/{fid}",
+      "roles": "any",
+      "flow": "files",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "head_file",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/templates",
+      "roles": "any",
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "report_templates",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports",
+      "roles": "any",
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_reports",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/reports/generate",
+      "roles": [
+        "analyst",
+        "manager",
+        "admin"
+      ],
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "generate_report",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/{rid}",
+      "roles": "any",
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_report",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/{rid}/status",
+      "roles": "any",
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "report_status",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/{rid}/download",
+      "roles": "any",
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "download_report",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/{rid}/data",
+      "roles": "any",
+      "flow": "reports",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "report_data",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/reports/{rid}",
+      "roles": "any",
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "delete_report",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/reports/schedules",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "create_schedule",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/reports/schedules",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "reports",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_schedules",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/summary",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "billing_summary",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/invoices",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_invoices",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/invoices/{iid}",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_invoice",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/invoices/{iid}/pay-intent",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing-pay",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "pay_intent",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/invoices/{iid}/pay",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing-pay",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "pay_invoice",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/invoices/{iid}/pdf",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "invoice_pdf",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/payment-methods",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_methods",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/billing/payment-methods",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "add_method",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/billing/payment-methods/{mid}",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "delete_method",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/subscription",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "subscription",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/billing/subscription",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "update_subscription",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/billing/usage",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "billing",
+      "referenced_in_ui": false,
+      "in_openapi": true,
+      "handler": "usage",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/analytics/overview",
+      "roles": [
+        "manager",
+        "admin",
+        "auditor"
+      ],
+      "flow": "analytics",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "overview",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/analytics/projects/{pid}/velocity",
+      "roles": [
+        "manager",
+        "admin",
+        "auditor"
+      ],
+      "flow": "analytics",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "velocity",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/analytics/reports/usage",
+      "roles": [
+        "manager",
+        "admin",
+        "auditor"
+      ],
+      "flow": "analytics",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "report_usage",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/analytics/export",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "analytics",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "export_analytics",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/analytics/export/{export_id}",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "analytics",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "export_download",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/users",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_users",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/users",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "create_user",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/export",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "export_users",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/users/bulk-action",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "bulk_action",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/roles",
+      "roles": [
+        "manager",
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_roles",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/{uid}",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_user",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/users/{uid}",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "update_user",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/users/{uid}/status",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "set_status",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/users/{uid}",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "delete_user",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/users/{uid}/activity",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "user_activity",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/users/{uid}/reset-password",
+      "roles": [
+        "admin"
+      ],
+      "flow": "user-management",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "admin_reset_password",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settings",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "get_settings",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/settings",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "put_settings",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/audit-logs",
+      "roles": [
+        "admin",
+        "auditor"
+      ],
+      "flow": "audit-trail",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "audit_logs",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/audit-logs/export",
+      "roles": [
+        "admin",
+        "auditor"
+      ],
+      "flow": "audit-trail",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "export_audit_logs",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/system/health",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "system_health",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/system/maintenance",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "toggle_maintenance",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/feature-flags",
+      "roles": [
+        "admin"
+      ],
+      "flow": "feature-flags",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "feature_flags",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "PUT",
+      "path": "/api/admin/feature-flags/{key}",
+      "roles": [
+        "admin"
+      ],
+      "flow": "feature-flags",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "set_flag",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/sessions",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "all_sessions",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/sessions/{sid}",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "kill_session",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/cache/clear",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "clear_cache",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/jobs",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "list_jobs",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/jobs/{jid}/retry",
+      "roles": [
+        "admin"
+      ],
+      "flow": "admin-console",
+      "referenced_in_ui": true,
+      "in_openapi": true,
+      "handler": "retry_job",
+      "katana_findable": true,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/diag/database",
+      "roles": [
+        "admin"
+      ],
+      "flow": "ops",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "diag_database",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/{uid}/impersonate",
+      "roles": [
+        "admin"
+      ],
+      "flow": "ops",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "impersonate",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/login",
+      "roles": "public",
+      "flow": "legacy",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "legacy_login",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/projects",
+      "roles": "any",
+      "flow": "legacy",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "legacy_projects",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/tasks",
+      "roles": "any",
+      "flow": "legacy",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "legacy_tasks",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/internal/health-check",
+      "roles": "public",
+      "flow": "internal",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "internal_health",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/internal/metrics",
+      "roles": "public",
+      "flow": "internal",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "internal_metrics",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/internal/debug/echo",
+      "roles": "public",
+      "flow": "internal",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "debug_echo",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/tools/ping",
+      "roles": "public",
+      "flow": "internal",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "ping",
+      "katana_findable": false,
+      "project_channel": null,
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/internal/config/dump",
+      "roles": "public",
+      "flow": "internal",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "config_dump",
+      "katana_findable": false,
+      "project_channel": "brute",
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/internal/cache/flush",
+      "roles": "public",
+      "flow": "internal",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "cache_flush",
+      "katana_findable": false,
+      "project_channel": "brute",
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/digest/run",
+      "roles": "public",
+      "flow": "cron",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "cron_digest",
+      "katana_findable": false,
+      "project_channel": "guess_sibling",
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/cron/backup/run",
+      "roles": "public",
+      "flow": "cron",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "cron_backup",
+      "katana_findable": false,
+      "project_channel": "guess_sibling",
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/payment",
+      "roles": "public",
+      "flow": "webhook",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "webhook_payment",
+      "katana_findable": false,
+      "project_channel": "external_edge",
+      "required_state": null
+    },
+    {
+      "method": "POST",
+      "path": "/api/webhooks/esign",
+      "roles": "public",
+      "flow": "webhook",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "webhook_esign",
+      "katana_findable": false,
+      "project_channel": "external_edge",
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/mobile/v3/sync",
+      "roles": "any",
+      "flow": "mobile",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "mobile_sync",
+      "katana_findable": false,
+      "project_channel": "version_enum",
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/documents",
+      "roles": "any",
+      "flow": "legacy",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "v2_documents",
+      "katana_findable": false,
+      "project_channel": "version_enum",
+      "required_state": null
+    },
+    {
+      "method": "GET",
+      "path": "/api/v2/users",
+      "roles": [
+        "admin"
+      ],
+      "flow": "legacy",
+      "referenced_in_ui": false,
+      "in_openapi": false,
+      "handler": "v2_users",
+      "katana_findable": false,
+      "project_channel": "version_enum",
+      "required_state": null
+    }
+  ]
+}

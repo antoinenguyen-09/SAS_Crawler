@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAS Crawler Demo</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar" class="hidden">
+    <div class="logo">SAS<span>Demo</span></div>
+    <nav id="menu"></nav>
+    <div class="sidebar-footer">
+      <div id="menu-role" class="muted small"></div>
+    </div>
+  </aside>
+  <main id="main" class="hidden">
+    <header id="topbar">
+      <div class="searchbox">
+        <input id="global-search" type="search" placeholder="Tìm kiếm... (Enter)" autocomplete="off">
+        <div id="search-suggest" class="suggest hidden"></div>
+      </div>
+      <div class="topbar-right">
+        <button id="bell" class="icon-btn" title="Notifications">🔔<span id="bell-badge" class="badge badge-count hidden">0</span></button>
+        <div id="user-menu" class="userchip"></div>
+      </div>
+    </header>
+    <section id="view"></section>
+  </main>
+</div>
+<div id="toasts"></div>
+<div id="modal-root"></div>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/views/auth.js"></script>
+<script src="/js/views/public.js"></script>
+<script src="/js/views/main.js"></script>
+<script src="/js/views/manager.js"></script>
+<script src="/js/views/admin.js"></script>
+</body>
+</html>
