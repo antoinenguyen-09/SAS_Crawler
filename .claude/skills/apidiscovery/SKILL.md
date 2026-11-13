@@ -69,7 +69,9 @@ state + action lifecycle. (skill `app-analyzer`) → **GHI `app_model.json`** b�
 (mỗi sub-skill phán đoán đều xuất artifact riêng vào RUN_DIR để kiểm soát).
 
 ## 2. session — login mọi role
-Với mỗi account: `python .claude/skills/session/session.py ... --role R ...`.
+Đọc `runs/<slug>/accounts.json`. Với mỗi account chạy `session.py` — mật khẩu lấy theo
+account: có `secret` (trong file) → `--secret "<pw>"`; có `secret_env` → export rồi
+`--secret-env <ENV>` (xem skill `session`).
 `requires_2fa`/không token → role đó cần browser-login (ghi GAP, tiếp role khác).
 
 ## 3. Discovery đa kênh — chạy HẾT (không kênh nào đủ một mình)

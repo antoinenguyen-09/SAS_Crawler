@@ -67,13 +67,14 @@ def accounts_template(base_url: str) -> dict:
     secret_env = TÊN biến môi trường chứa mật khẩu (KHÔNG ghi mật khẩu vào file).
     """
     return {
-        "_huong_dan": "Điền account thật của các role rồi chạy lại /apidiscovery. "
-                      "Mật khẩu đặt qua biến môi trường (secret_env = TÊN biến), "
-                      "KHÔNG ghi mật khẩu trực tiếp vào đây. File này nằm trong "
-                      "runs/ (đã gitignore) nên không bao giờ lên git.",
+        "_huong_dan": "Điền account thật rồi chạy lại /apidiscovery. MẬT KHẨU có 2 cách "
+                      "(dùng MỘT cho mỗi account): (1) 'secret' = mật khẩu THẲNG trong file "
+                      "(tiện; file nằm trong runs/ đã gitignore nên KHÔNG lên git); "
+                      "(2) 'secret_env' = TÊN biến môi trường (an toàn hơn, không ghi mật "
+                      "khẩu xuống đĩa).",
         "base_url": base_url,
         "accounts": [
-            {"role": "admin", "rank": 3, "username": "admin@example.com", "secret_env": "ADMIN_PW"},
+            {"role": "admin", "rank": 3, "username": "admin@example.com", "secret": "mat-khau-cua-admin"},
             {"role": "user", "rank": 1, "username": "user@example.com", "secret_env": "USER_PW"},
         ],
     }
@@ -128,11 +129,12 @@ def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str,
     _write_accounts(path, accounts_template(base_url))
     print("NEED_ACCOUNTS:", str(path))
     print("Chưa có account cho target này. Đã tạo template ở đường dẫn trên.")
-    print("-> Cách 1: mở file điền role/username (mật khẩu qua biến env secret_env).")
-    print("-> Cách 2: khai báo nhanh, vd:")
+    print("-> Cách 1: mở file điền role/username + mật khẩu. Mật khẩu: 'secret' (thẳng")
+    print("   trong file — file trong runs/ đã gitignore) HOẶC 'secret_env' (tên biến env).")
+    print("-> Cách 2: khai báo nhanh (mật khẩu đi thẳng vào file), vd:")
     print("     python .claude/skills/apidiscovery/setup.py --url %s \\" % (base_url or "<URL>"))
-    print("        --add-account \"admin:admin@site.com\" --add-account \"user:u@site.com\"")
-    print("   (tự chuẩn hoá về đúng định dạng; mật khẩu để trống -> dùng env <ROLE>_PW).")
+    print("        --add-account \"admin:admin@site.com:matkhau\" --add-account \"user:u@site.com:pw\"")
+    print("   (tự chuẩn hoá; bỏ phần mật khẩu -> dùng env <ROLE>_PW).")
     raise SystemExit(2)
 
 
