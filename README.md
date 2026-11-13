@@ -183,7 +183,7 @@ seed → probe → report → learn.
 gospider **0.6%** — SPA + API nối-chuỗi-JS + auth + endpoint ẩn khiến crawler link/JS
 gần như vô dụng; giá trị của agent là ghép-chuỗi + đa-role + đoán + **gọi được**.
 
-**205 test xanh** cho phần lõi (toán + body-synthesis + probing + idpool + capture + …).
+**215 test xanh** cho phần lõi (toán + body-synthesis + probing + idpool + capture + authz + …).
 
 **Kỹ thuật chính (đều có test / đo được):**
 - Ghép **chuỗi nối JS** `"/api/x/"+id+"/y"` → `/api/x/{id}/y` (extractor).
@@ -200,6 +200,11 @@ gần như vô dụng; giá trị của agent là ghép-chuỗi + đa-role + đo
 - **App server-rendered (PHP/Rails/Django)**: ui-crawler bắt **mọi request động cùng host**
   (không chỉ `/api`: cả `/x.php`, `/portal/…`), gom link trong **iframe**; endpoint-guessing
   sinh **trang `.php` sibling**. (bài học benchmark OpenEMR — W1/W5/W6/W7.)
+- **Độ đúng & an toàn** (bài học benchmark Pravo.Online): authz-matrix probe bằng **ĐÚNG
+  method** (không còn gửi GET cho mọi method → hết BOLA/BFLA giả), mặc định read-only;
+  reporter key `(method,url)` (không gộp nhầm GET/POST cùng URL → Chao2 đúng); synth **chặn
+  DELETE** mặc định + quota `--max-mutations` + `--dry-run` + audit log; session hỗ trợ
+  **cookie login** + **`extra_headers`** (header chống-CSRF cho portal).
 
 **Chưa có / làm sau (nói thẳng):**
 - Login có **captcha** / ký JS phức tạp / luồng lạ → cần adapter `runs/<slug>/adapters/login.py`.

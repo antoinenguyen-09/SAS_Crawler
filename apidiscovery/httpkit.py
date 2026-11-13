@@ -142,12 +142,15 @@ def extract_token(resp_json: dict, dotted_path: str) -> str | None:
 
 
 def build_session(token: str, recipe: dict) -> dict:
-    """Dựng session dict từ token + recipe."""
-    return {
+    """Dựng session dict từ token + recipe (+ extra_headers nếu recipe/target khai)."""
+    sess = {
         "token": token,
         "auth_header": recipe.get("auth_header", "Authorization"),
         "auth_scheme": recipe.get("auth_scheme", "Bearer"),
     }
+    if recipe.get("extra_headers"):
+        sess["extra_headers"] = dict(recipe["extra_headers"])
+    return sess
 
 
 def build_cookie_session(cookies: dict, token: str | None = None,
@@ -168,23 +171,30 @@ def build_cookie_session(cookies: dict, token: str | None = None,
         sess["token"] = token
     if storage_state is not None:
         sess["storage_state"] = storage_state
+    if recipe.get("extra_headers"):
+        sess["extra_headers"] = dict(recipe["extra_headers"])
     return sess
 
 
 def auth_header(session: dict) -> dict:
-    """Header xác thực từ session: Bearer (nếu có token) + Cookie (nếu có cookies).
+    """Header xác thực từ session: Bearer (nếu token) + Cookie (nếu cookies) + extra.
 
-    Cookie-session (browser-login) chạy được qua MỌI consumer hiện có vì chúng
-    đều gọi `headers=auth_header(session)`. Không token + không cookie -> {}.
+    Cookie-session (browser-login) chạy được qua MỌI consumer hiện có vì chúng đều gọi
+    `headers=auth_header(session)`. `extra_headers` mang header do portal BẮT BUỘC cho
+    request ghi (vd chống-CSRF 'X-...-Request: 1') — thiếu nó thì synth/guess/authz-POST
+    bị 403 oan (FIX-F2). Không token + không cookie + không extra -> {}.
     """
     out: dict = {}
     token = session.get("token")
     if token:
         scheme = session.get("auth_scheme", "Bearer")
-        out[session.get("auth_header", "Authorization")] = (scheme + " " + token).strip()
+        val = (scheme + " " + token).strip() if scheme else token
+        out[session.get("auth_header", "Authorization")] = val
     cookies = session.get("cookies")
     if cookies:
         out["Cookie"] = cookie_header_value(cookies)
+    for k, v in (session.get("extra_headers") or {}).items():
+        out[str(k)] = str(v)
     return out
 
 

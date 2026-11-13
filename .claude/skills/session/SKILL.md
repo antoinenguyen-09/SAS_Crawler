@@ -54,6 +54,18 @@ localStorage nếu có) + `storage_state`. KHÔNG cần viết adapter.
 - Thất bại (không thu được cookie/token) → **raise, KHÔNG lưu session rỗng** (tránh nhiễm độc).
 - CSRF kiểu-API (adapter tự POST form) có thể trích token bằng `httpkit.csrf_from_html`.
 
+### Login COOKIE + header chống-CSRF — `login_type:"cookie"` + `extra_headers`
+Portal set cookie HttpOnly (không trả token JSON) và BẮT BUỘC header chống-CSRF cho request
+ghi. Thiếu sẽ khiến synth/guess/authz-POST bị **403 oan** (FIX-F2):
+```json
+{ "type": "http_json", "path": "/api/v1/auth/login", "method": "POST",
+  "body": {"email": "{username}", "password": "{secret}"},
+  "login_type": "cookie", "cookie_name": "pravo_online_manager_backend_session",
+  "extra_headers": {"X-Pravo-Online-Request": "1"} }
+```
+`session.py` đọc cookie từ response → cookie-session; `extra_headers` (recipe hoặc
+`target.json`) được `auth_header()` gộp vào MỌI request của mọi skill.
+
 ### REST/FHIR sau OAuth2 — khai `oauth2` trong recipe
 Nếu app có REST/FHIR mà **JS không tham chiếu** (client ngoài gọi) → harvest/crawl MÙ,
 probe toàn 401. Lấy **Bearer** qua token endpoint để mọi skill thấy hết (401→403/422/2xx):

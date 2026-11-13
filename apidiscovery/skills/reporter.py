@@ -28,8 +28,10 @@ _OUTCOME_LABEL = {
     Outcome.PRECOND_FAIL: "precond_unknown",
     Outcome.NOT_FOUND: "precond_unknown",
     Outcome.RATE_LIMIT: "precond_unknown",
+    Outcome.NOT_TESTED: "not_tested",       # method ghi chưa gọi thật -> KHÔNG kết luận authz
 }
-_LABEL_PRIORITY = ["allowed", "denied", "broken", "precond_unknown"]
+# not_tested đứng CUỐI: nếu ô có bất kỳ outcome thật nào thì outcome đó thắng.
+_LABEL_PRIORITY = ["allowed", "denied", "broken", "precond_unknown", "not_tested"]
 
 
 class Reporter:

@@ -112,6 +112,24 @@ def test_auth_header_empty_session_no_crash():
     assert auth_header({}) == {}
 
 
+def test_auth_header_merges_extra_headers():
+    # FIX-F2: header chống-CSRF portal phải đi kèm mọi request.
+    s = build_session("tok", {"extra_headers": {"X-Pravo-Online-Request": "1"}})
+    h = auth_header(s)
+    assert h["Authorization"] == "Bearer tok" and h["X-Pravo-Online-Request"] == "1"
+
+
+def test_auth_header_cookie_as_token_empty_scheme():
+    # login cookie: auth_header='Cookie', scheme='' -> giá trị là token thô (không 'Bearer ').
+    s = {"token": "sid=abc", "auth_header": "Cookie", "auth_scheme": ""}
+    assert auth_header(s) == {"Cookie": "sid=abc"}
+
+
+def test_build_session_extra_headers_only_when_present():
+    assert "extra_headers" not in build_session("t", {})
+    assert build_session("t", {"extra_headers": {"A": "1"}})["extra_headers"] == {"A": "1"}
+
+
 def test_build_cookie_session_keeps_storage_state():
     st = {"cookies": [{"name": "sid", "value": "s1"}], "origins": []}
     s = build_cookie_session({"sid": "s1"}, storage_state=st)

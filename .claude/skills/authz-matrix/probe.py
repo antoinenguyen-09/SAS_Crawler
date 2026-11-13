@@ -14,15 +14,18 @@ for _s in (sys.stdout, sys.stderr):
         pass
 
 import argparse
+import json
 import re
 from urllib.parse import urljoin, urlsplit
 
 from apidiscovery import idpool
 from apidiscovery.httpkit import auth_header, classify
-from apidiscovery.models.observation import ObservationRow
+from apidiscovery.models.observation import ObservationRow, Outcome
 from apidiscovery.runstore import RunStore
 from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
 from apidiscovery.targetkit import load_target_config
+
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
 _LIST_EPS = ["/api/projects", "/api/tasks", "/api/documents", "/api/users",
              "/api/invoices", "/api/billing/invoices", "/api/approvals",
@@ -57,7 +60,35 @@ def _resolve_url(base, path, pool):
     return urljoin(base + "/", "/".join(out).lstrip("/"))
 
 
-def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None) -> int:
+def _load_bodies(run_dir):
+    """Body ĐÃ XÁC NHẬN (browser-captured + đã học 2xx) cho method ghi, key 'M /tmpl'."""
+    rd = pathlib.Path(run_dir)
+    out = {}
+    for name in ("bodies.json", "solved_bodies.json"):
+        p = rd / name
+        if p.exists():
+            try:
+                out.update(json.loads(p.read_text(encoding="utf-8")))
+            except Exception:
+                pass
+    kp = rd.parent / "knowledge.json"
+    if kp.exists():
+        try:
+            out.update(json.loads(kp.read_text(encoding="utf-8")).get("good_bodies", {}))
+        except Exception:
+            pass
+    return out
+
+
+def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None,
+              allow_mutations=False) -> int:
+    """Probe mỗi endpoint × role bằng ĐÚNG method của nó (FIX-01).
+
+    Mặc định CHỈ gọi thật method an toàn (GET/HEAD/OPTIONS); POST/PUT/PATCH ghi
+    `not_tested` (không bắn request) trừ khi --allow-mutations. DELETE KHÔNG bao giờ
+    gọi thật ở đây (authz của DELETE suy từ method_oracle qua Allow header) -> tránh
+    xoá dữ liệu. Trước đây gửi GET cho MỌI method -> ma trận authz SAI (BOLA/BFLA giả).
+    """
     import httpx
 
     store = RunStore(run_dir)
@@ -67,6 +98,7 @@ def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None) -> int:
         endpoints = endpoints[:max_endpoints]
     host = urlsplit(base_url).netloc
     sessions = {r: s for r in roles if (s := store.load_session(r))}
+    bodies = _load_bodies(run_dir)
 
     table = store.load_table()
     n = 0
@@ -79,12 +111,24 @@ def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None) -> int:
                                 templates) if admin_sess else {}
         for ep in endpoints:
             template = normalizer.templatize(ep)
-            key = (host, template.method.value, template.path_template)
-            # Resolve {id} -> url gọi được thật (quan trọng cho endpoint /x/{id}).
+            method = template.method.value
+            key = (host, method, template.path_template)
             call_url = _resolve_url(base_url, template.path_template, pool)
+            # Quyết định có gọi thật không + body (chỉ body ĐÃ XÁC NHẬN, không tự synth).
+            safe = method in _SAFE_METHODS
+            send_real = safe or (allow_mutations and method != "DELETE")
+            body = bodies.get("%s %s" % (method, template.path_template)) if not safe else None
             for role, session in sessions.items():
+                if not send_real:
+                    # method ghi khi chưa cho phép -> ghi not_tested (KHÔNG request).
+                    table.add(ObservationRow(
+                        endpoint_template_key=list(key), actor_role=role,
+                        outcome=Outcome.NOT_TESTED, status_code=None))
+                    n += 1
+                    continue
                 try:
-                    resp = client.get(call_url, headers=auth_header(session))
+                    resp = client.request(method, call_url, headers=auth_header(session),
+                                          json=body if method not in _SAFE_METHODS else None)
                 except Exception:
                     continue
                 table.add(ObservationRow(
@@ -101,13 +145,16 @@ def main(argv=None) -> None:
     p.add_argument("--base-url", required=True)
     p.add_argument("--roles", required=True)
     p.add_argument("--max-endpoints", type=int, default=0)
+    p.add_argument("--allow-mutations", action="store_true",
+                   help="gọi thật POST/PUT/PATCH (DELETE vẫn không) — CHỈ trên target được phép")
     p.add_argument("--target-dir")
     args = p.parse_args(argv)
 
     roles = [r.strip() for r in args.roles.split(",") if r.strip()]
     target_dir = args.target_dir or str(pathlib.Path(args.run_dir).parent)
     id_hints = load_target_config(target_dir).id_hints
-    n = run_probe(args.run_dir, args.base_url, roles, args.max_endpoints, id_hints)
+    n = run_probe(args.run_dir, args.base_url, roles, args.max_endpoints, id_hints,
+                  allow_mutations=args.allow_mutations)
     import collections
     import json as _json
     store = RunStore(args.run_dir)

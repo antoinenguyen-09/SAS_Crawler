@@ -149,21 +149,36 @@ def browser_login(base_url: str, recipe: dict, username: str, secret: str) -> di
 
 
 def http_login(base_url: str, recipe: dict, username: str, secret: str) -> dict:
-    """Gọi API login thật (httpx), trả session dict. Hỗ trợ login ĐA BƯỚC (2FA/OTP)."""
+    """Gọi API login thật (httpx), trả session dict. Hỗ trợ 2FA/OTP và login COOKIE.
+
+    Login COOKIE (`login_type:"cookie"`/`type:"cookie_json"`): portal set cookie
+    HttpOnly (không trả token JSON). Thu cookie từ client -> cookie-session; kèm
+    extra_headers (chống-CSRF) từ recipe (FIX-F2).
+    """
     import httpx
 
     url = base_url.rstrip("/") + recipe["path"]
     body = render_template(recipe.get("body", {}), {"username": username, "secret": secret})
-    with httpx.Client(timeout=15) as client:
+    is_cookie = recipe.get("login_type") == "cookie" or recipe.get("type") == "cookie_json"
+    with httpx.Client(timeout=15, follow_redirects=is_cookie) as client:
         resp = client.request(recipe.get("method", "POST").upper(), url, json=body)
         resp.raise_for_status()
+        if is_cookie:
+            cookies = dict(client.cookies)
+            want = recipe.get("cookie_name")
+            if want and want not in cookies:
+                raise RuntimeError("Login cookie: không thấy cookie '%s' sau đăng nhập "
+                                   "(kiểm tra path/body/mật khẩu)." % want)
+            if not cookies:
+                raise RuntimeError("Login cookie: server không set cookie nào.")
+            return build_cookie_session(cookies, None, recipe)
         data = resp.json()
         token = extract_token(data, recipe.get("token_json_path", "access_token"))
         if not token and recipe.get("verify"):      # login trả challenge -> làm bước 2FA
             token = _verify_2fa(client, base_url, recipe, data)
     if not token:
-        raise RuntimeError("Không lấy được token. Nếu app có 2FA: khai 'verify' (otp/totp_secret) "
-                           "trong recipe. Nếu form+CSRF/SSO: cần browser-login.")
+        raise RuntimeError("Không lấy được token. Nếu app có 2FA: khai 'verify' (otp/totp_secret); "
+                           "nếu set cookie: 'login_type':'cookie'; nếu form+CSRF/SSO: 'browser'.")
     return build_session(token, recipe)
 
 

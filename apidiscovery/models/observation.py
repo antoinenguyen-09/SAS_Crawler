@@ -22,6 +22,7 @@ class Outcome(str, Enum):
     BUG = "bug"                    # 5xx / hành vi sai
     NOT_FOUND = "not_found"
     RATE_LIMIT = "rate_limit"
+    NOT_TESTED = "not_tested"      # chưa gọi thật (vd method ghi khi chưa --allow-mutations)
 
 
 class ParamClass(BaseModel):

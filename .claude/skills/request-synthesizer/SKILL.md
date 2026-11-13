@@ -12,6 +12,14 @@ python .claude/skills/request-synthesizer/synth.py --run-dir "$RUN_DIR" --base-u
 synth.py: gom id thật từ GET-list → fill `{id}` → gửi body kitchen-sink → nếu 422 thì
 thêm field thiếu (nêu trong lỗi) rồi gửi lại. In: 2xx / denied / precond / còn-422.
 
+### An toàn mutation (FIX-03 — mặc định AN TOÀN)
+- **DELETE**: mặc định **KHÔNG gửi** (bỏ qua, ghi `skip_delete`). Chỉ gửi với `--allow-delete`
+  (không bao giờ xoá tài khoản actor `/users/{id}`).
+- **`--max-mutations N`** (mặc định 100): trần số mutation THẬT trong một lần chạy; quá → bỏ qua.
+- **`--dry-run`**: chỉ liệt kê mutation sẽ gửi, KHÔNG gửi request nào (soát trước khi chạy thật).
+- Mọi mutation THẬT ghi `mutations_audit.jsonl` (method/url/status) để truy vết blast radius.
+- CHỈ chạy mutating trên **sandbox / target ĐƯỢC PHÉP**; `--protect <email,…>` giữ tài khoản actor.
+
 ## Phần tinh (phán đoán — việc của BẠN, cho các endpoint synth còn 422/precond)
 
 ## Việc cần làm

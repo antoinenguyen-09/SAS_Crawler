@@ -12,6 +12,17 @@ của ObservationTable (reporter dựng).
 ```bash
 python .claude/skills/authz-matrix/probe.py --run-dir "$RUN_DIR" --base-url <URL> --roles admin,manager,analyst
 ```
+**Probe ĐÚNG method (FIX-01):** mỗi endpoint gọi bằng CHÍNH method của nó. Mặc định chỉ
+gọi thật method an toàn (GET/HEAD/OPTIONS); POST/PUT/PATCH ghi `not_tested` (KHÔNG request)
+trừ khi `--allow-mutations`; DELETE **không bao giờ** gọi thật (authz của DELETE suy từ
+method_oracle). Trước đây gửi GET cho MỌI method → ma trận authz SAI (BOLA/BFLA giả). Body
+cho mutating chỉ lấy từ `bodies.json`/`solved_bodies.json`/`knowledge.json` (đã xác nhận),
+KHÔNG tự synth.
+```bash
+# chỉ trên target ĐƯỢC PHÉP: cũng probe POST/PUT/PATCH (DELETE vẫn không)
+python .claude/skills/authz-matrix/probe.py --run-dir "$RUN_DIR" --base-url <URL> \
+  --roles admin,manager --allow-mutations
+```
 
 ## Liệt kê METHOD ẩn (PUT/PATCH/DELETE) — method_oracle (D3/A4)
 Framework thường KHAI method hợp lệ qua header `Allow` (khi OPTIONS/method sai). Đọc header
@@ -28,6 +39,8 @@ Method mới → endpoints.json (`source_note=method-oracle:allow`). App KHÔNG 
 - **401**: bắn liveness probe trước khi kết luận (skill `session`).
 - **Metamorphic BOLA (không cần ground truth)**: đối xứng sở hữu — E cho `A→obj_A` allowed
   ⇒ E cho `B→obj_A` phải denied; nếu allowed = **BOLA**. Tạo object thuộc 2 chủ rồi probe chéo.
-- Chỉ probe GET là chưa đủ cho endpoint mutating → phối với `seeding` (gửi POST/PUT có body hợp lệ).
+- Ô `not_tested` = method ghi CHƯA gọi thật (chưa `--allow-mutations`) → KHÔNG kết luận
+  authz. Muốn verdict mutating: chạy lại với `--allow-mutations` trên target được phép, hoặc
+  dùng method_oracle (Allow header, không side-effect).
 
 ## Toán/lib: `httpkit.classify`, `reporter.project_matrix`, `endpoint_normalizer` (có test).

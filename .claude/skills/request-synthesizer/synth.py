@@ -147,7 +147,8 @@ def _protected_ids(c, base, H, protect_emails):
     return prot
 
 
-def run_synth(run_dir, base, role, protect_emails=()):
+def run_synth(run_dir, base, role, protect_emails=(), allow_delete=False,
+              max_mutations=100, dry_run=False):
     import httpx
 
     store = RunStore(run_dir)
@@ -193,7 +194,9 @@ def run_synth(run_dir, base, role, protect_emails=()):
     log = []
     stats = {"tried": 0, "2xx": 0, "via_captured": 0, "via_js_schema": 0,
              "via_get_infer": 0, "denied": 0, "precond": 0, "still422": 0,
-             "unresolved": 0}
+             "unresolved": 0, "mutations_sent": 0, "skipped_delete": 0,
+             "skipped_quota": 0, "skipped_dry_run": 0}
+    audit = []                                       # mutations_audit: method,path,status,…
     with httpx.Client(timeout=12, follow_redirects=False) as c:
         pool = _collect_ids(c, base, H, all_templates)
         protected = _protected_ids(c, base, H, set(protect_emails))
@@ -203,8 +206,11 @@ def run_synth(run_dir, base, role, protect_emails=()):
         def _attempt(m, tmpl, pool, retry_mode=False):
             if _SKIP.search(tmpl):
                 return None
-            # KHÔNG xoá tài khoản (actor nằm trong /users) — quá phá huỷ.
-            if m == "DELETE" and "/users/{id}" in tmpl:
+            # DELETE: mặc định KHÔNG gọi (phá huỷ). Chỉ khi --allow-delete; và không bao
+            # giờ xoá tài khoản actor (/users). FIX-03: an toàn là mặc định.
+            if m == "DELETE" and (not allow_delete or "/users/{id}" in tmpl):
+                stats["skipped_delete"] += 1
+                log.append({"method": m, "template": tmpl, "status": None, "via": "skip_delete"})
                 return None
             concrete = _fill_path(tmpl, pool, protected)
             if concrete is None and "{id}" in tmpl:
@@ -228,10 +234,21 @@ def run_synth(run_dir, base, role, protect_emails=()):
                     body, via = _clean(sample), "get_infer"
                 if body is None:
                     body = _kitchen(pool)
+            # Quota + dry-run: chặn trước khi GỬI THẬT (FIX-03). Mọi mutation đi qua đây.
+            if stats["mutations_sent"] >= max_mutations:
+                stats["skipped_quota"] += 1
+                log.append({"method": m, "template": tmpl, "status": None, "via": "skip_quota"})
+                return None
+            if dry_run:
+                stats["skipped_dry_run"] += 1
+                log.append({"method": m, "template": tmpl, "status": None, "via": "dry_run"})
+                return None
+            stats["mutations_sent"] += 1
             try:
                 r = c.request(m, url, json=body, headers=H)
             except Exception:
                 return None
+            audit.append({"method": m, "url": url, "status": r.status_code, "via": via})
             if r.status_code == 422 and m in ("POST", "PUT", "PATCH"):   # (3) sửa 422
                 try:
                     detail = str(r.json())
@@ -297,6 +314,11 @@ def run_synth(run_dir, base, role, protect_emails=()):
     (pathlib.Path(run_dir) / "synth_output.json").write_text(
         json.dumps({"stats": stats, "calls": log}, ensure_ascii=False, indent=2),
         encoding="utf-8")
+    # Audit log mọi mutation THẬT đã gửi (method/url/status) — truy vết blast radius.
+    if audit:
+        with (pathlib.Path(run_dir) / "mutations_audit.jsonl").open("w", encoding="utf-8") as f:
+            for row in audit:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
     (pathlib.Path(run_dir) / "solved_bodies.json").write_text(
         json.dumps(solved, ensure_ascii=False, indent=2), encoding="utf-8")
     stats["learned_in"] = len(learned)
@@ -310,14 +332,23 @@ def main(argv=None):
     p.add_argument("--base-url", required=True)
     p.add_argument("--role", default="admin")
     p.add_argument("--protect", default="", help="email các tài khoản actor (cách nhau dấu phẩy) KHÔNG được mutate")
+    p.add_argument("--allow-delete", action="store_true",
+                   help="cho phép gửi DELETE thật (mặc định TẮT — chỉ trên sandbox/được phép)")
+    p.add_argument("--max-mutations", type=int, default=100,
+                   help="trần số mutation THẬT gửi trong một lần chạy (mặc định 100)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="chỉ liệt kê mutation sẽ gửi, KHÔNG gửi request nào")
     a = p.parse_args(argv)
     emails = [e.strip() for e in a.protect.split(",") if e.strip()]
-    s = run_synth(a.run_dir, a.base_url, a.role, emails)
-    print("synth (role=%s): thử %d | 2xx=%d (learned=%d, js=%d, get-infer=%d) | "
-          "422=%d | học vào: %d, lần trước: %d -> synth_output.json"
-          % (a.role, s["tried"], s["2xx"], s.get("via_learned", 0),
+    s = run_synth(a.run_dir, a.base_url, a.role, emails, allow_delete=a.allow_delete,
+                  max_mutations=a.max_mutations, dry_run=a.dry_run)
+    mode = "DRY-RUN" if a.dry_run else ("sent=%d/%d" % (s["mutations_sent"], a.max_mutations))
+    print("synth (role=%s) [%s]: thử %d | 2xx=%d (learned=%d, js=%d, get-infer=%d) | 422=%d | "
+          "bỏ: delete=%d quota=%d dry=%d | học vào: %d -> synth_output.json"
+          % (a.role, mode, s["tried"], s["2xx"], s.get("via_learned", 0),
              s.get("via_js_schema", 0), s["via_get_infer"], s["still422"],
-             s.get("solved_out", 0), s.get("learned_in", 0)))
+             s["skipped_delete"], s["skipped_quota"], s["skipped_dry_run"],
+             s.get("solved_out", 0)))
 
 
 if __name__ == "__main__":

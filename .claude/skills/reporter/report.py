@@ -50,8 +50,10 @@ def _source_label(e) -> str:
 def build_report_dict(run_dir, base_url, id_hints=None) -> dict:
     store = RunStore(run_dir)
     ctx = RunContext(config=RunConfig(base_url=base_url))
+    # Key theo (method, url): KHÔNG gộp theo mình url -> nếu không, 'POST /x' ghi đè
+    # 'GET /x' TRƯỚC khi normalize -> mất op, sai incidence f_k của Chao2 (FIX-02).
     for ep in store.load_endpoints():
-        ctx.endpoints[ep.url] = ep
+        ctx.endpoints[(ep.method.value, ep.url)] = ep
     ctx.table = store.load_table()
 
     asyncio.run(EndpointNormalizer(id_hints).run(ctx))

@@ -7,6 +7,10 @@
   "auth_header": "Authorization",
   "auth_scheme": "Bearer",
 
+  "_cookie_note": "Nếu login set cookie HttpOnly thay vì trả token JSON: thêm 'login_type':'cookie' + 'cookie_name'. 'extra_headers' = header portal BẮT BUỘC cho request ghi (chống-CSRF) — được gộp vào MỌI request; bỏ nếu không cần.",
+  "login_type": "token",
+  "extra_headers": {},
+
   "_verify_note": "BỎ 'verify' nếu app không có 2FA. Nếu có: login trả challenge (không token) -> session.py tự gửi OTP. 'otp' = OTP tĩnh (demo/test); hoặc 'totp_secret' = secret base32 (cần pyotp) để tự tính mã.",
   "verify": {
     "path": "/api/auth/verify-2fa",
