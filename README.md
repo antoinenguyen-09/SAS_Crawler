@@ -35,6 +35,49 @@ python -m pip install playwright httpx # tầng thực thi (browser + HTTP)
 python -m playwright install chromium  # browser cho kênh crawl XHR
 ```
 
+## 2b. Thêm skills vào Claude (để gõ `/apidiscovery`)
+
+Skills nằm trong `.claude/skills/<name>/SKILL.md` của repo. Claude Code **tự phát hiện**
+skill theo scope. Chọn một trong hai cách:
+
+**Cách A — Project scope (khuyến nghị).** Mở chính thư mục repo này làm workspace trong
+Claude Code. Skills có sẵn ngay; gõ `/apidiscovery <url>`. Không cần copy đi đâu.
+Script skill import package `apidiscovery` qua repo root nên **phải** `pip install -e .`
+(bước 2) để `from apidiscovery import …` chạy được.
+
+**Cách B — User scope (dùng ở MỌI project).** Copy skills vào `~/.claude/skills/` và cài
+package toàn cục:
+```bash
+# 1) cài package để 'import apidiscovery' chạy ở bất kỳ đâu
+python -m pip install -e .                                  # chạy trong repo
+# 2) copy toàn bộ skills sang thư mục user của Claude
+mkdir -p ~/.claude/skills && cp -r .claude/skills/* ~/.claude/skills/
+#   Windows PowerShell:
+#   New-Item -ItemType Directory -Force ~/.claude/skills;
+#   Copy-Item -Recurse -Force .claude/skills/* ~/.claude/skills/
+```
+Lưu ý: SKILL.md gọi script bằng đường dẫn tương đối `.claude/skills/...`, nên khi dùng
+scope user, hãy chạy Claude với CWD ở nơi có skills (hoặc dùng Cách A cho chắc).
+
+**Xác minh:** trong Claude Code gõ `/` → thấy `apidiscovery` trong danh sách; hoặc
+`/apidiscovery http://127.0.0.1:8000`. Nếu không thấy: kiểm tra `.claude/skills/apidiscovery/
+SKILL.md` tồn tại và đã `pip install -e .`.
+
+### Recipe cho AI tự cài (đọc README rồi thực thi)
+
+Nếu bạn là AI được yêu cầu "cài skills này vào local", chạy tuần tự + kiểm tra từng bước:
+
+```bash
+python --version                                   # cần >= 3.11, nếu không -> báo người dùng
+python -m pip install -e ".[dev]" && python -m pip install playwright httpx
+python -m playwright install chromium              # có thể bỏ nếu không crawl browser
+python -c "import apidiscovery; print('apidiscovery OK')"   # xác nhận import được
+python -m pytest -q                                # kỳ vọng: all passed
+ls .claude/skills/apidiscovery/SKILL.md            # xác nhận skill entry tồn tại
+```
+Tất cả xanh → báo người dùng: *"Đã cài, mở repo trong Claude Code và gõ /apidiscovery \<url\>."*
+Để dùng toàn cục, thêm Cách B. KHÔNG tự chạy crawl lên target nào khi chưa được phép.
+
 ## 3. Khai báo account/role mục tiêu
 
 Tạo một file JSON (ví dụ `accounts.json`) liệt kê các account và **role** của chúng.
