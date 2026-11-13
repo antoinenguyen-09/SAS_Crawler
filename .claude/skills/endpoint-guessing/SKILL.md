@@ -21,6 +21,11 @@ nhiều app PHP), script tự sinh thêm **trang sibling trong CÙNG thư mục*
 view/report/… + biến thể `x_list.php`, `x_add.php`) — convention `/api/v2/...` generic
 KHÔNG trúng app PHP. Rỗng với app REST (không nhiễu).
 
+**Đoán off MỌI prefix, không chỉ `/api` (d):** API không bắt buộc có `/api`. Script đoán
+thêm sibling/action off **mọi prefix 1-segment đã thấy** (`/admin`, `/user`, `/explore`…)
+và sub-resource trên path collection đã thấy (`/admin/actions/jobs/history`…). Nhờ vậy app
+như Gitea (route `/admin/*`, `/{owner}/{repo}/*`) mới được đoán trúng, thay vì chỉ `/api/...`.
+
 **Verdict theo DẤU VÂN TAY (A1/A2/A3):** script tự thu 2 baseline GET + 2 baseline POST
 tới path RÁC → mọi ứng viên qua `probing.api_get_verdict/api_post_verdict`: catch-all
 HTML (SSR/SPA) → loại; lỗi generic 400/500 (app error-sloppy) → `unknown` (KHÔNG ghi);

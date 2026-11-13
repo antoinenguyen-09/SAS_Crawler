@@ -25,6 +25,7 @@ import json
 from urllib.parse import urlsplit
 
 from apidiscovery.capture import is_capturable
+from apidiscovery.extract import extract_forms
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
 from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
@@ -187,6 +188,26 @@ _ROW_SEL = ("table tbody tr a, table tbody tr button, tbody tr td a, "
             ".list-item a, [data-id] a, .card a")
 
 
+def _progress(msg):
+    """In tiến độ crawl ra stderr (flush ngay) để người dùng theo dõi real-time."""
+    print("[crawl] " + msg, file=sys.stderr, flush=True)
+
+
+def _safe_goto(page, url, settle_ms=800):
+    """goto chịu lỗi: thử networkidle, nếu timeout (app polling/websocket không bao giờ
+    idle — vd Gitea) thì lùi về domcontentloaded rồi nghỉ ngắn. Trả True nếu điều hướng
+    được. Tránh cả vòng crawl chết chỉ vì 1 trang không đạt networkidle."""
+    for wait in ("networkidle", "domcontentloaded"):
+        try:
+            page.goto(url, wait_until=wait, timeout=15000)
+            if wait != "networkidle":
+                page.wait_for_timeout(settle_ms)
+            return True
+        except Exception:
+            continue
+    return False
+
+
 def _drive_breadcrumb(page, crumb, nav_sel, home_url, max_clicks=25, settle_ms=700):
     """Lái phân cấp để ĐẶT TÊN đủ đường dẫn: Home > Menu > [Record] > Action.
 
@@ -200,19 +221,20 @@ def _drive_breadcrumb(page, crumb, nav_sel, home_url, max_clicks=25, settle_ms=7
     budget = [max_clicks]
 
     def go_home():
-        try:
-            page.goto(home_url, wait_until="networkidle", timeout=15000)
-        except Exception:
-            pass
+        _safe_goto(page, home_url, settle_ms)
 
     go_home()
     menus = _visible_labels(page, nav_sel, maxn=12)
     if not menus:
+        _progress("không thấy menu điều hướng → chuyển sang quét phẳng")
         return False
+    _progress("thấy %d menu: %s" % (len(menus), ", ".join(menus)))
 
-    for menu in menus:
+    for i, menu in enumerate(menus, 1):
         if budget[0] <= 0:
+            _progress("hết ngân sách click → dừng duyệt menu")
             break
+        _progress("menu %d/%d: '%s' (ngân sách còn %d)" % (i, len(menus), menu, budget[0]))
         go_home()
         if not _click_label(page, nav_sel, menu, settle_ms):
             continue
@@ -234,7 +256,10 @@ def _drive_breadcrumb(page, crumb, nav_sel, home_url, max_clicks=25, settle_ms=7
         go_home()
         if not _click_label(page, nav_sel, menu, settle_ms):
             continue
-        for row in _visible_labels(page, _ROW_SEL, maxn=3):
+        rows = _visible_labels(page, _ROW_SEL, maxn=3)
+        if rows:
+            _progress("  menu '%s': mở %d bản ghi để lái action chi tiết" % (menu, len(rows)))
+        for row in rows:
             if budget[0] <= 0:
                 break
             go_home()
@@ -259,7 +284,7 @@ def _drive_breadcrumb(page, crumb, nav_sel, home_url, max_clicks=25, settle_ms=7
 
 
 def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
-          submit_forms=False):
+          submit_forms=False, role=""):
     from playwright.sync_api import sync_playwright
 
     host = urlsplit(base_url).netloc
@@ -271,6 +296,7 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
     selectors = ", ".join(call_hook(adapter, "nav_selectors", cfg.nav_selectors))
     crumb = ["(home)"]
     captured = []
+    html_pages = []                       # (page_path, html) để rút form (a)
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
@@ -298,9 +324,26 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
                     body = None
             captured.append({"method": req.method, "url": req.url,
                              "body": body, "crumb": crumb[0]})
+            n = len(captured)
+            if n % 50 == 0:                       # mốc tiến độ mỗi 50 request bắt được
+                _progress("đã bắt %d request (%d URL riêng)"
+                          % (n, len({c["url"] for c in captured})))
+
+        def on_response(resp):
+            # (a) Gom HTML của trang (document) để rút FORM làm endpoint. Giới hạn 80 trang.
+            try:
+                if (getattr(resp.request, "resource_type", "") == "document"
+                        and urlsplit(resp.url).netloc == host and len(html_pages) < 80):
+                    ct = resp.headers.get("content-type", "")
+                    if "html" in ct.lower():
+                        html_pages.append((urlsplit(resp.url).path or "/", resp.text()))
+            except Exception:
+                pass
 
         page.on("request", on_request)
-        page.goto(base_url, wait_until="networkidle", timeout=20000)
+        page.on("response", on_response)
+        _progress("role=%s: tải trang chủ, bắt đầu crawl…" % (role or "?"))
+        _safe_goto(page, base_url, settle_ms)
 
         drive_fn = getattr(adapter, "drive", None)
         if drive_fn:
@@ -328,6 +371,8 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
                         els += fr.query_selector_all(selectors)
                     except Exception:
                         continue
+                _progress("quét phẳng %d phần tử click được (tối đa %d)"
+                          % (len(els), max_clicks))
                 for h in els[:max_clicks]:
                     try:
                         txt = (h.inner_text() or "").strip().split("\n")[0][:28] or "(click)"
@@ -340,6 +385,24 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
                         continue
             if submit_forms:
                 _try_forms(page, crumb)
+        # (a) FORM = endpoint: mỗi form (vd POST /user/login, form search) là một API;
+        # field -> body-schema để synth replay. Không submit nên KHÔNG đổi dữ liệu.
+        form_eps, seen_f = 0, set()
+        for page_path, html in html_pages:
+            for fm in extract_forms(html, page_path):
+                url = urljoin(base_url, fm["path"])
+                k = (fm["method"], url)
+                if k in seen_f:
+                    continue
+                seen_f.add(k)
+                body = json.dumps({x: "" for x in fm["fields"]}) if fm["fields"] else None
+                captured.append({"method": fm["method"], "url": url, "body": body,
+                                 "crumb": "Form > %s" % page_path})
+                form_eps += 1
+        if form_eps:
+            _progress("rút %d form làm endpoint (vd login/search/tạo bản ghi)" % form_eps)
+        _progress("xong: %d request, %d URL riêng"
+                  % (len(captured), len({c["url"] for c in captured})))
         browser.close()
     return captured
 
@@ -364,7 +427,7 @@ def main(argv=None):
         raise SystemExit("Chưa có session role %s — login trước." % args.role)
 
     captured = crawl(args.base_url, session, cfg, adapter, args.max_clicks,
-                     submit_forms=args.submit_forms)
+                     submit_forms=args.submit_forms, role=args.role)
 
     norm = EndpointNormalizer()
     # Key theo (method, url): KHÔNG gộp theo mình url -> tránh nuốt endpoint khác

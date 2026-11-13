@@ -1,7 +1,7 @@
 """extract — rút path endpoint từ HTML/JS (kênh static_js). Hàm thuần."""
 
-from apidiscovery.extract import (extract_paths, infer_mounts, join_mounts,
-                                  normalize_js)
+from apidiscovery.extract import (extract_forms, extract_paths, infer_mounts,
+                                  join_mounts, normalize_js)
 
 
 def test_finds_quoted_api_paths():
@@ -112,3 +112,37 @@ def test_join_mounts_skips_single_segment_route_and_already_mounted():
     assert "/api/v1/dashboard" not in out          # route web 1-segment -> không ghép
     assert "/api/v1/users" in out                  # đã có mount -> giữ, không ghép đôi
     assert "/api/v1/api/v1/users" not in out
+
+
+# --- (a) form HTML là endpoint ('/user/login' là API) ---------------------
+
+def test_extract_form_login_as_endpoint():
+    html = '''<form action="/user/login" method="post">
+      <input name="user_name"><input name="password" type="password">
+      <input name="_csrf" type="hidden"></form>'''
+    forms = extract_forms(html, "/user/login")
+    assert len(forms) == 1
+    f = forms[0]
+    assert f["method"] == "POST" and f["path"] == "/user/login"
+    assert set(f["fields"]) == {"user_name", "password", "_csrf"}
+
+
+def test_extract_form_default_get_and_relative_action():
+    html = '<form action="search"><input name="q"></form>'
+    f = extract_forms(html, "/explore/repos")[0]
+    assert f["method"] == "GET"               # mặc định GET
+    assert f["path"] == "/explore/search"     # action tương đối ghép theo trang
+
+
+def test_extract_form_no_action_posts_to_page():
+    f = extract_forms('<form method="POST"><input name="x"></form>', "/settings")[0]
+    assert f["method"] == "POST" and f["path"] == "/settings"
+
+
+def test_extract_forms_dedup_and_skip_asset():
+    html = ('<form action="/a" method="post"><input name="x"></form>'
+            '<form action="/a" method="post"></form>'
+            '<form action="/logo.png"></form>')
+    forms = extract_forms(html, "/")
+    paths = [(f["method"], f["path"]) for f in forms]
+    assert paths == [("POST", "/a")]          # dedup + bỏ asset

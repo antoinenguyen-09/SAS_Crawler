@@ -65,3 +65,19 @@ def test_php_candidates_empty_for_rest_app():
 def test_candidates_includes_php_family_when_php_seen():
     c = guess.candidates({("GET", "/interface/patient/demographics.php")})
     assert "/interface/patient/list.php" in c
+
+
+# --- (d) đoán off MỌI prefix, không chỉ /api (bench Gitea) -----------------
+
+def test_seg1_prefixes_all_not_just_api():
+    obs = {("GET", "/admin/actions/jobs"), ("GET", "/user/settings"),
+           ("GET", "/api/v1/repos")}
+    assert guess._seg1_prefixes(obs) == {"/admin", "/user", "/api"}
+
+
+def test_candidates_guesses_off_web_prefixes():
+    c = guess.candidates({("GET", "/admin/actions/jobs"), ("GET", "/user/settings")})
+    assert "/admin/settings" in c           # sibling off /admin (không có /api)
+    assert "/user/search" in c              # sibling off /user
+    # và action trên path collection đã thấy
+    assert "/admin/actions/jobs/history" in c

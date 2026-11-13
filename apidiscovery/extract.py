@@ -10,6 +10,7 @@ Hai lớp:
 from __future__ import annotations
 
 import re
+from urllib.parse import urljoin, urlsplit
 
 # Chuỗi trong " ' hoặc ` bắt đầu bằng '/', lấy tới ký tự nháy/space/đóng ngoặc.
 _PATH_RE = re.compile(r"""['"`](/[^'"`\s)<>]*)""")
@@ -182,3 +183,50 @@ def join_mounts(paths, mounts) -> set[str]:
             if not p.startswith(m + "/") and p != m:
                 out.add(m + p)
     return out
+
+
+# --- (a) Form HTML là ENDPOINT: '/user/login', form tìm kiếm, form tạo bản ghi… ----
+# Mọi route server phục vụ là API — form action + method là một endpoint (kèm field
+# làm body-schema cho synth). KHÔNG cần '/api/' trong path.
+_FORM_RE = re.compile(r"<form\b([^>]*)>(.*?)</form>", re.I | re.S)
+_FIELD_RE = re.compile(
+    r"<(?:input|select|textarea)\b[^>]*\bname\s*=\s*['\"]([^'\"]+)['\"]", re.I)
+
+
+def _attr(attrs: str, name: str):
+    m = re.search(r"\b%s\s*=\s*['\"]([^'\"]*)['\"]" % name, attrs, re.I)
+    return m.group(1) if m else None
+
+
+def extract_forms(html: str, page_path: str = "/") -> list[dict]:
+    """Rút form HTML -> [{method, path, fields}]. page_path = path trang chứa form
+    (để resolve action tương đối). method chỉ GET/POST (HTML form), mặc định GET.
+    Bỏ action rỗng/asset/khác-host; field = name của input/select/textarea."""
+    by_key: dict[tuple, dict] = {}        # (method,path) -> form; giữ bản NHIỀU field hơn
+    for m in _FORM_RE.finditer(html or ""):
+        attrs, body = m.group(1), m.group(2)
+        method = (_attr(attrs, "method") or "GET").upper()
+        if method not in ("GET", "POST"):
+            method = "POST"
+        action = _attr(attrs, "action")
+        action = action if action else page_path     # form không action -> submit về chính trang
+        if action.startswith(("http://", "https://")):
+            action = urlsplit(action).path
+        elif action.startswith("//"):
+            continue                                  # protocol-relative -> host khác
+        elif not action.startswith("/"):
+            action = urljoin(page_path, action)       # tương đối -> ghép theo trang
+        action = action.split("?", 1)[0].split("#", 1)[0]
+        if not action.startswith("/") or _is_asset(action):
+            continue
+        fields, seen = [], set()
+        for fm in _FIELD_RE.finditer(body):
+            f = fm.group(1)
+            if f not in seen:
+                seen.add(f)
+                fields.append(f)
+        key = (method, action)
+        prev = by_key.get(key)
+        if prev is None or len(fields) > len(prev["fields"]):   # giữ form nhiều field hơn
+            by_key[key] = {"method": method, "path": action, "fields": fields}
+    return list(by_key.values())

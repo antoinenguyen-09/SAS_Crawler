@@ -79,6 +79,36 @@ def _roots(observed):
     return roots
 
 
+def _seg1_prefixes(observed):
+    """MỌI prefix 1-segment đã thấy (không chỉ /api): '/admin', '/user', '/explore'…
+
+    API không bắt buộc có '/api' — route web/admin/login cũng là endpoint. Đoán
+    sibling/ops off các prefix THẬT này mới trúng app như Gitea (route là /admin/*,
+    /user/*, /{owner}/{repo}/*)."""
+    out = set()
+    for _m, p in observed:
+        segs = [s for s in p.split("/") if s]
+        if segs and "{" not in segs[0]:
+            out.add("/" + segs[0])
+    return out
+
+
+def _collection_paths(observed):
+    """Path 'collection' đã thấy (không kết thúc bằng {id}) để đoán sub-resource/action."""
+    out = set()
+    for _m, p in observed:
+        pp = p.rstrip("/")
+        segs = [s for s in pp.split("/") if s]
+        if segs and "{" not in segs[-1] and len(segs) >= 1:
+            out.add(pp)
+    return out
+
+
+# Sub-resource/action generic trên MỘT path (mọi prefix) — vocab chung web/REST.
+_NEIGHBOR = ["new", "edit", "settings", "search", "export", "list", "create",
+             "members", "activity", "history", "audit", "status", "config"]
+
+
 # Trang .php hay gặp trong MỘT thư mục của app server-rendered (generic, không riêng
 # site nào): list/thêm/sửa/xem/tìm/report… — W6 (app PHP không có tiền tố /api).
 _PHP_PAGES = ["index", "list", "add", "new", "edit", "view", "search", "report",
@@ -172,6 +202,19 @@ def candidates(observed, extra_wordlist=(), exclude=None):
     for ns in _NS:
         for res in roots:
             add("/api/%s/%s" % (ns, res))
+    # P6 — sibling/ops off MỌI prefix 1-segment đã thấy (KHÔNG chỉ /api): app như Gitea
+    #      có route /admin/*, /user/*, /explore/* — đoán thêm neighbor ở đây mới trúng (d).
+    for base in sorted(_seg1_prefixes(observed)):
+        if base == "/api":
+            continue                       # đã phủ ở P2-P5
+        for w in _NEIGHBOR:
+            add("%s/%s" % (base, w))
+    # P7 — sub-resource/action trên path collection đã thấy (mọi prefix): <path>/<action>.
+    for pp in sorted(_collection_paths(observed)):
+        if pp.startswith("/api"):
+            continue                       # /api đã có _SIBLINGS/_DETAIL_ACTIONS riêng
+        for w in _NEIGHBOR:
+            add("%s/%s" % (pp, w))
     return ranked
 
 

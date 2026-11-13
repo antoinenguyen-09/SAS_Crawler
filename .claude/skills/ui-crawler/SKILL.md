@@ -20,6 +20,17 @@ Mặc định bắt **mọi request động cùng host** (lọc tài nguyên tĩ
 `/portal/…`) không còn bị bỏ sót. Method ghi (POST/PUT/PATCH/DELETE) luôn được bắt.
 Fallback crawl còn gom link trong **mọi iframe** (W5). Toán: `apidiscovery.capture` (test).
 
+## FORM = endpoint (a) — API không cần `/api/`
+Mỗi `<form action= method=>` trên trang đã thăm là một endpoint (`POST /user/login`,
+form search, form tạo bản ghi…); field của form → body-schema cho synth. Thu HTML qua
+`on_response` (document), rút bằng `apidiscovery.extract.extract_forms` (test). KHÔNG submit
+→ không đổi dữ liệu. Muốn submit để lộ route ghi: `--submit-forms` (MUTATING, opt-in).
+
+## Ổn định & tiến độ
+- `_safe_goto`: thử `networkidle`, timeout thì lùi `domcontentloaded` → app polling/websocket
+  (vd Gitea) không làm treo cả vòng crawl.
+- In tiến độ real-time ra stderr (`[crawl] menu i/N`, "đã bắt N request", "xong:") để theo dõi.
+
 ## Site-specific (không hardcode trong core)
 - `target.json`: `token_ls_key`, `nav_selectors`.
 - adapter `runs/<slug>/adapters/crawl.py` hook: `nav_selectors()`, `should_capture(url)`

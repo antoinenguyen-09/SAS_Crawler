@@ -17,7 +17,8 @@ import argparse
 import re
 from urllib.parse import urljoin, urlsplit
 
-from apidiscovery.extract import extract_paths, infer_mounts, join_mounts, normalize_js
+from apidiscovery.extract import (extract_forms, extract_paths, infer_mounts,
+                                  join_mounts, normalize_js)
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
 
@@ -249,6 +250,10 @@ def harvest(base_url: str):
     # GET cho mọi path (gồm biến thể ghép mount × fragment — FIX-F1).
     for path in join_mounts(raw_paths, mounts):
         _add(Method.GET, urljoin(base_url, path), "static harvest")
+    # (a) FORM trên trang tải được = endpoint (vd POST /user/login, form search).
+    for fm in extract_forms(html, urlsplit(base_url).path or "/"):
+        mth = Method(fm["method"]) if fm["method"] in Method.__members__ else Method.GET
+        _add(mth, urljoin(base_url, fm["path"]), "static harvest:form")
     # METHOD THẬT từ JS (apiRequest(path,body,'POST') / .post()/… — FIX-06): key 'M /tmpl'.
     for key in js_bodies:
         parts = key.split(" ", 1)
