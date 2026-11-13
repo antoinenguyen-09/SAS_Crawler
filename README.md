@@ -70,6 +70,7 @@ Pipeline discovery do **AI (Claude) điều phối theo skill** — gọi `/apid
 đúng trình tự, mỗi bước một script skill có I/O rõ:
 
 ```
+setup.py          (bước 0) dựng run-dir + lấy/chuẩn hoá account theo target
 session           login đa-role → runs/<slug>/<stamp>/sessions/*.json
 endpoint-harvester harvest tĩnh HTML+JS (ghép chuỗi nối) + (nếu có) openapi → endpoints.json
 ui-crawler        Playwright bắt XHR đa-role + đặt tên breadcrumb → bodies.json
@@ -81,8 +82,9 @@ reporter          templatize + dedup + Chao2 recall → report.json
 learn             gom kiến thức tái dùng → knowledge.json + góp global priors
 ```
 
-`python -m apidiscovery --url <URL>` **dựng nền** một lần chạy (workspace + định vị/
-tạo accounts theo target + manifest); việc crawl là của skill.
+Mọi bước là **script skill co-located** trong `.claude/skills/<name>/` — kể cả bootstrap
+`apidiscovery/setup.py`. Không cần "CLI" riêng; `/apidiscovery` TỰ CHỦ. (`python -m
+apidiscovery` chỉ là alias tùy chọn cho người dùng chạy tay ngoài Claude.)
 
 Kết quả ghi vào **thư mục output cô lập theo target và theo lần chạy**:
 

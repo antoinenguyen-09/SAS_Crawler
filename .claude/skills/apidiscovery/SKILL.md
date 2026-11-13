@@ -36,10 +36,10 @@ Python (toán) + script skill (I/O). Chạy VÒNG LẶP tới khi bão hoà, dù
 - **An toàn:** target phải được phép kiểm thử. Nếu không chắc → HỎI trước khi chạy.
 
 ## 0. Chuẩn bị + lấy account theo target
-Account phải nằm trong folder target. Chạy lệnh setup (tự định vị
+Chạy script bootstrap CO-LOCATED của skill (dựng run-dir + định vị
 `runs/<slug>/accounts.json`):
 ```bash
-OUT=$(python -m apidiscovery --url <BASE_URL>)   # không cần --accounts
+OUT=$(python .claude/skills/apidiscovery/setup.py --url <BASE_URL>)
 RUN_DIR=$(echo "$OUT" | sed -n 's/^Run folder *: //p')
 ```
 **Nếu output có dòng `NEED_ACCOUNTS: <path>`** → chưa có account. DỪNG LẠI và **HỎI
@@ -47,7 +47,7 @@ người dùng** khai báo account. Có 2 cách (CLI tự CHUẨN HOÁ về đú
 - **Khai báo nhanh** (khuyến nghị khi hỏi xong) — mỗi role một `--add-account`, kiểu lỏng
   `role:username[:secret]` hoặc `role=username`; thiếu secret → dùng env `<ROLE>_PW`:
   ```bash
-  python -m apidiscovery --url <BASE_URL> \
+  python .claude/skills/apidiscovery/setup.py --url <BASE_URL> \
     --add-account "admin:admin@site.com" --add-account "manager:m@site.com" \
     --add-account "analyst:a@site.com"
   ```

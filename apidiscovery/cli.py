@@ -130,7 +130,7 @@ def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str,
     print("Chưa có account cho target này. Đã tạo template ở đường dẫn trên.")
     print("-> Cách 1: mở file điền role/username (mật khẩu qua biến env secret_env).")
     print("-> Cách 2: khai báo nhanh, vd:")
-    print("     python -m apidiscovery --url %s \\" % (base_url or "<URL>"))
+    print("     python .claude/skills/apidiscovery/setup.py --url %s \\" % (base_url or "<URL>"))
     print("        --add-account \"admin:admin@site.com\" --add-account \"user:u@site.com\"")
     print("   (tự chuẩn hoá về đúng định dạng; mật khẩu để trống -> dùng env <ROLE>_PW).")
     raise SystemExit(2)
