@@ -82,6 +82,9 @@ state + action lifecycle. (skill `app-analyzer`) → **GHI `app_model.json`** b�
 # Static JS + introspection (introspection chỉ là BONUS nếu app lộ /openapi.json —
 #   bài toán thật chỉ có url+account, ĐỪNG phụ thuộc nó; static+browser+guess là chính)
 python .claude/skills/endpoint-harvester/harvest.py --run-dir "$RUN_DIR" --base-url <URL>
+# PHASE-0 "API ở đâu?": tìm MOUNT (/api/v1, /rest, /api/mobile…) + resource dưới mount sống
+#   (skill `surface`) — chạy khi chưa rõ API nằm ở prefix nào. MSYS_NO_PATHCONV=1 nếu Git Bash.
+python .claude/skills/surface/surface.py --run-dir "$RUN_DIR" --base-url <URL> --role admin
 # Browser XHR cho TỪNG role — vừa tìm endpoint, vừa BẮT BODY thật (bodies.json) +
 #   ĐẶT TÊN endpoint theo nơi gọi (ui_path = "Menu > button X")
 for R in <roles>; do python .claude/skills/ui-crawler/crawl.py --run-dir "$RUN_DIR" --base-url <URL> --role $R; done
