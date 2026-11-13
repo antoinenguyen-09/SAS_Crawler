@@ -176,9 +176,10 @@ def run_guess(run_dir, base_url, role, budget=240, active=False):
         else:
             existing[k].channels.add(Channel.PATTERN_LLM)
 
+    import random
     with httpx.Client(timeout=10, follow_redirects=False) as c:
-        def _probe(concrete):
-            """GET -> status; None nếu lỗi/429-stop. 404=miss, khác=tồn tại."""
+        def _get(concrete):
+            """GET -> (status, content_type, body_len); None nếu lỗi/429-stop."""
             try:
                 r = c.get(urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")), headers=H)
             except Exception:
@@ -186,17 +187,26 @@ def run_guess(run_dir, base_url, role, budget=240, active=False):
             if r.status_code == 429:
                 backoff[0] += 1
                 return None
-            return r.status_code
+            return (r.status_code, r.headers.get("content-type", ""), len(r.content))
 
-        # (1) Ứng viên mức collection (đã xếp hạng).
+        # BASELINE: 2 GET tới path RÁC -> biết target trả gì cho path KHÔNG tồn tại.
+        # Dùng để loại catch-all HTML/JSON giả (A1/A2) theo DẤU VÂN TAY của chính target.
+        get_base = []
+        for _ in range(2):
+            rb = _get("/api/zz-baseline-%d" % random.randint(10 ** 6, 10 ** 7))
+            if rb:
+                get_base.append(probing.make_fingerprint(*rb))
+
+        # (1) Ứng viên mức collection (đã xếp hạng) — verdict theo vân tay.
         for path in cands[:budget]:
             if backoff[0] >= 3:
                 break
-            v = probing.get_probe_verdict(sc := _probe(path))
-            if v == "absent":
-                misses.append({"method": "GET", "path": path, "status": 404})
-            elif v == "exists":
-                _record(path, path, sc)
+            pr = _get(path)
+            v = probing.api_get_verdict(*(pr or (None, "", 0)), baselines=get_base)
+            if v in ("absent", "nonapi"):
+                misses.append({"method": "GET", "path": path, "status": (pr or (404,))[0]})
+            elif v == "api":
+                _record(path, path, pr[0])
 
         # (2) Detail/action trên BẢN GHI THẬT: /api/<res>/{id}/<action> (id lấy từ pool).
         #     Probe bằng id thật nhưng LƯU theo template -> discover được documents/{id}/
@@ -222,17 +232,19 @@ def run_guess(run_dir, base_url, role, budget=240, active=False):
                 if template in known:
                     continue
                 detail_tried += 1
-                v = probing.get_probe_verdict(sc := _probe("/api/%s/%s%s" % (res, rid, suffix)))
-                if v == "absent":
-                    misses.append({"method": "GET", "path": template, "status": 404})
-                elif v == "exists":
-                    _record(template, template, sc)
+                pr = _get("/api/%s/%s%s" % (res, rid, suffix))
+                v = probing.api_get_verdict(*(pr or (None, "", 0)), baselines=get_base)
+                if v in ("absent", "nonapi"):
+                    misses.append({"method": "GET", "path": template, "status": (pr or (404,))[0]})
+                elif v == "api":
+                    _record(template, template, pr[0])
 
         # (3) ACTIVE METHOD-PROBE (MUTATING, opt-in) — dùng dấu hiệu 405=fake / non-405=real
         #     để discover endpoint POST-only (action động, cron/webhooks/internal ẩn) mà
         #     GET không lộ. CẢNH BÁO: POST có thể gây side-effect (submit, cron chạy job).
         if active:
-            def _post_probe(concrete):
+            def _post(concrete):
+                """POST {} -> (status, ct, body_len); None nếu lỗi/429."""
                 try:
                     r = c.post(urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")),
                                headers=H, json={})
@@ -241,7 +253,13 @@ def run_guess(run_dir, base_url, role, budget=240, active=False):
                 if r.status_code == 429:
                     backoff[0] += 1
                     return None
-                return r.status_code
+                return (r.status_code, r.headers.get("content-type", ""), len(r.content))
+            # BASELINE POST tới path rác -> vân tay 'POST không tồn tại' (A2/A3 cho mọi app).
+            post_base = []
+            for _ in range(2):
+                rb = _post("/api/zz-baseline-%d" % random.randint(10 ** 6, 10 ** 7))
+                if rb:
+                    post_base.append(probing.make_fingerprint(*rb))
             # (3a) action POST trên bản ghi thật: /api/<res>/{id}/<action>.
             for res, ids in pool.items():
                 if backoff[0] >= 3 or not ids:
@@ -251,19 +269,20 @@ def run_guess(run_dir, base_url, role, budget=240, active=False):
                     template = "/api/%s/{id}/%s" % (res, action)
                     if ("POST", urljoin(base_url.rstrip("/") + "/", template.lstrip("/"))) in existing:
                         continue
-                    sc = _post_probe("/api/%s/%s/%s" % (res, rid, action))
-                    if probing.post_probe_verdict(sc) != "real":
-                        continue                      # 405/404 = không có route POST này
-                    _record(template, template, sc, method="POST")   # real!
-            # (3b) endpoint ẩn POST-only theo wordlist (405=fake tự loại -> không false-positive).
+                    pr = _post("/api/%s/%s/%s" % (res, rid, action))
+                    if probing.api_post_verdict(*(pr or (None, "", 0)), baselines=post_base) != "api":
+                        continue                      # fake/unknown -> không có route POST này
+                    _record(template, template, pr[0], method="POST")   # real!
+            # (3b) endpoint ẩn POST-only theo wordlist (fake/unknown tự loại -> không false-positive).
             for base_p, words in _HIDDEN_POST.items():
                 for w in words:
                     if backoff[0] >= 3:
                         break
                     path = "%s/%s" % (base_p, w)
-                    if probing.post_probe_verdict(sc := _post_probe(path)) != "real":
+                    pr = _post(path)
+                    if probing.api_post_verdict(*(pr or (None, "", 0)), baselines=post_base) != "api":
                         continue
-                    _record(path, path, sc, method="POST")
+                    _record(path, path, pr[0], method="POST")
 
     added = added[0]
     store.save_endpoints(list(existing.values()))

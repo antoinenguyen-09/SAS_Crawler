@@ -53,6 +53,14 @@ def test_clean_drops_server_and_nested():
     assert out == {"title": "x", "kind": "c"}   # bỏ id/created_at/dict/list dài
 
 
+def test_list_items_safe_on_dict_data():
+    assert bodysynth.list_items({"items": [{"id": 1}]}) == [{"id": 1}]
+    assert bodysynth.list_items({"data": [{"id": 2}]}) == [{"id": 2}]
+    assert bodysynth.list_items([{"id": 3}]) == [{"id": 3}]
+    assert bodysynth.list_items({"data": {"id": 9}}) == []    # dict-where-list -> [] (E1, no crash)
+    assert bodysynth.list_items(None) == []
+
+
 def test_kitchen_includes_user_refs():
     k = bodysynth.kitchen({"users": ["usr-1"]})
     assert k["assignee"] == "usr-1" and "title" in k

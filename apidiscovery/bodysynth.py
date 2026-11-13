@@ -84,6 +84,21 @@ def apply_error_hints(detail: str, body: dict) -> dict:
     return body
 
 
+def list_items(data):
+    """Rút LIST bản ghi từ response (items/data/results/list/rows hoặc chính là list).
+
+    Trả [] nếu không có list -> tránh crash `items[0]` khi API trả {"data": {...dict...}} (E1).
+    """
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for k in ("items", "data", "results", "list", "rows"):
+            v = data.get(k)
+            if isinstance(v, list):
+                return v
+    return []
+
+
 def clean(obj: dict) -> dict:
     """Giữ field có thể GỬI LẠI (bỏ server-managed, bỏ dict lồng / list dài)."""
     out = {}

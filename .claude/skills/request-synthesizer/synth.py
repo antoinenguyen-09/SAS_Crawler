@@ -94,10 +94,9 @@ def _sample_obj(c, base, H, method, tmpl, url, pool):
     if res is None and seg:
         res = seg[-1]
     d = _get_json(c, base, "/api/%s" % res, H) if res else None
-    if d:
-        its = d.get("items") or d.get("data") or (d if isinstance(d, list) else [])
-        if its and isinstance(its[0], dict):
-            return its[0]
+    its = bodysynth.list_items(d)           # an toàn: [] nếu data là dict (E1)
+    if its and isinstance(its[0], dict):
+        return its[0]
     return {}
 
 
@@ -128,10 +127,9 @@ def _infer_body(c, base, H, method, template, resolved_url, pool):
             return _clean(obj)
     # POST (create) hoặc không có detail -> lấy item mẫu từ GET list.
     d = _get_json(c, base, "/api/%s" % res, H) if res else None
-    if d:
-        items = d.get("items") or d.get("data") or (d if isinstance(d, list) else [])
-        if items and isinstance(items[0], dict):
-            return _clean(items[0])
+    items = bodysynth.list_items(d)         # an toàn với shape {"data": {...dict...}} (E1)
+    if items and isinstance(items[0], dict):
+        return _clean(items[0])
     return None
 
 
@@ -142,8 +140,7 @@ def _protected_ids(c, base, H, protect_emails):
     if isinstance(me, dict) and "id" in me:
         prot.add(str(me["id"]))
     if protect_emails:
-        d = _get_json(c, base, "/api/users", H) or {}
-        items = d.get("items") or d.get("data") or []
+        items = bodysynth.list_items(_get_json(c, base, "/api/users", H))
         for u in items:
             if isinstance(u, dict) and u.get("email") in protect_emails:
                 prot.add(str(u.get("id")))

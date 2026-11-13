@@ -370,8 +370,10 @@ def main(argv=None):
             if _crumb_score(it["crumb"]) > _crumb_score(existing[k].ui_path):
                 existing[k].ui_path = it["crumb"]
         else:
+            # MỘT sự kiện phát hiện = MỘT kênh (ui_crawl). KHÔNG stamp thêm kênh khác —
+            # doubleton giả làm f2 của Chao2 phồng lên -> N̂ sụt -> tưởng đã phủ gần hết (B1).
             existing[k] = Endpoint(method=mm, url=url, ui_path=it["crumb"],
-                                   channels={Channel.UI_CRAWL, Channel.PASSIVE_TRAFFIC},
+                                   channels={Channel.UI_CRAWL},
                                    source_note="browser role=%s" % args.role)
             added += 1
         # Lưu body THẬT (do UI gửi) để synth replay.

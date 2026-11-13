@@ -38,6 +38,76 @@ def post_probe_verdict(status: int | None) -> str:
     return "real"
 
 
+# ---- Verdict theo DẤU VÂN TAY (A1/A2/A3): chống catch-all HTML/JSON giả -----
+# Status báo LỖI GENERIC với path lạ -> KHÔNG kết luận được tồn tại hay không.
+_UNKNOWN_STATUS = {400, 402, 406, 410, 415, 418, 421, 425, 426, 428, 431, 451}
+# Status mang THÔNG TIN "route có thật" (auth/precond/method/validation).
+_API_STATUS = {200, 201, 202, 203, 204, 206, 401, 403, 405, 409, 412, 422}
+
+
+def make_fingerprint(status, content_type, body_len) -> tuple:
+    """(status, lớp-content-type, độ-dài-body) — dấu vân tay một phản hồi."""
+    ct = (content_type or "").split(";")[0].strip().lower()
+    if "html" in ct:
+        cls = "html"
+    elif "json" in ct:
+        cls = "json"
+    elif "xml" in ct:
+        cls = "xml"
+    elif ct.startswith("text/"):
+        cls = "text"
+    elif not ct:
+        cls = "none"
+    else:
+        cls = "other"
+    return (int(status) if status is not None else 0, cls, int(body_len or 0))
+
+
+def is_soft404(fp, baselines) -> bool:
+    """fp khớp một BASELINE (phản hồi của target với path RÁC) -> là trang/đáp giả.
+
+    Khớp = cùng status + cùng lớp content-type + độ dài trong dung sai max(24, 2%)
+    (dung sai nuốt nonce/id nhúng trong trang giả).
+    """
+    for b in baselines or []:
+        if fp[0] == b[0] and fp[1] == b[1]:
+            if abs(fp[2] - b[2]) <= max(24, int(b[2] * 0.02)):
+                return True
+    return False
+
+
+def api_get_verdict(status, content_type, body_len, baselines=()) -> str:
+    """GET-probe có vân tay: 'api' | 'absent' | 'nonapi' | 'unknown'."""
+    if status is None:
+        return "unknown"
+    fp = make_fingerprint(status, content_type, body_len)
+    if status == 404 or is_soft404(fp, baselines):
+        return "absent"
+    if fp[1] == "html":
+        return "nonapi"                     # HTML không khớp baseline -> trang, không phải API
+    if status in _UNKNOWN_STATUS or 500 <= status <= 599:
+        return "unknown"                    # lỗi generic -> không tính là có/không
+    if status in _API_STATUS or fp[1] in ("json", "xml", "text"):
+        return "api"
+    return "unknown"
+
+
+def api_post_verdict(status, content_type, body_len, baselines=()) -> str:
+    """POST-probe có vân tay: 'api' | 'fake' | 'unknown' (gộp mọi convention lỗi)."""
+    if status is None:
+        return "unknown"
+    fp = make_fingerprint(status, content_type, body_len)
+    if status in (404, 405) or is_soft404(fp, baselines):
+        return "fake"                       # 405/404 hoặc khớp rác -> không có route POST này
+    if 200 <= status < 300 and fp[1] == "html":
+        return "fake"                       # 2xx + HTML = SPA fallback (A3)
+    if status in _UNKNOWN_STATUS or 500 <= status <= 599:
+        return "unknown"                    # app error-sloppy -> KHÔNG tính (an toàn)
+    if status in _API_STATUS or 200 <= status < 300:
+        return "api"
+    return "unknown"
+
+
 def is_mutated(method: str, status: int | None) -> bool:
     """Ước lượng THẬN TRỌNG: lời gọi này có khả năng ĐÃ đổi dữ liệu không?
 
