@@ -26,6 +26,27 @@ from apidiscovery.targetkit import load_target_config
 from apidiscovery.types import RunContext
 
 
+def _source_label(e) -> str:
+    """Nhãn nguồn coarse của một endpoint (để tách deterministic vs AI-layer — B2)."""
+    note = (getattr(e, "source_note", "") or "")
+    chans = {getattr(c, "value", c) for c in getattr(e, "channels", set())}
+    if note.startswith("guess[file"):
+        return "ai_candidates"        # AI ĐỀ XUẤT (candidates-file) — tầng LLM
+    if note.startswith("surface:"):
+        return "surface"
+    if note.startswith("method-oracle"):
+        return "method_oracle"
+    if "static_js" in chans:
+        return "static_js"
+    if "ui_crawl" in chans:
+        return "ui_crawl"
+    if "pattern_llm" in chans:
+        return "guess"                # generator tất định
+    if "introspection" in chans:
+        return "introspection"
+    return "other"
+
+
 def build_report_dict(run_dir, base_url, id_hints=None) -> dict:
     store = RunStore(run_dir)
     ctx = RunContext(config=RunConfig(base_url=base_url))
@@ -52,10 +73,22 @@ def build_report_dict(run_dir, base_url, id_hints=None) -> dict:
     ok2xx = sum(1 for st in by_ep.values() if any(200 <= s < 300 for s in st))
     confirmed = sum(1 for e in ctx.endpoints.values() if len(e.channels) >= 2)
 
+    # Quy nguồn (B2): endpoint đến từ kênh/nguồn nào -> deterministic vs AI-layer.
+    src_counts: dict[str, int] = {}
+    ai_layer = 0
+    for e in ctx.endpoints.values():
+        label = _source_label(e)
+        src_counts[label] = src_counts.get(label, 0) + 1
+        if label == "ai_candidates":
+            ai_layer += 1
+
     return {
         "base_url": base_url,
         "endpoints_discovered": len(ctx.endpoints),
         "endpoints_confirmed_multichannel": confirmed,
+        "source_breakdown": dict(sorted(src_counts.items(), key=lambda kv: -kv[1])),
+        "deterministic_vs_ai": {"ai_layer": ai_layer,
+                                "deterministic": len(ctx.endpoints) - ai_layer},
         "endpoints_reached": reached,      # gọi tới handler thật (non-404/405)
         "endpoints_2xx": ok2xx,            # gọi thành công
         "recall_estimate": {
