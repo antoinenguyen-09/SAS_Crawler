@@ -6,6 +6,8 @@ từ đây. Giữ phần thuần ở package để test & tái dùng; phần I/O
 
 from __future__ import annotations
 
+import re
+
 from apidiscovery.models.observation import Outcome
 
 
@@ -16,6 +18,34 @@ def render_body(template: dict, username: str, secret: str) -> dict:
         out[k] = v.replace("{username}", username).replace("{secret}", secret) \
             if isinstance(v, str) else v
     return out
+
+
+def render_template(obj, mapping: dict):
+    """Thay MỌI {key} trong chuỗi (đệ quy qua dict/list) bằng mapping[key].
+
+    Dùng cho login đa bước: {username},{secret} ở bước 1; {challenge},{otp} ở bước 2FA.
+    Giữ nguyên {key} không có trong mapping.
+    """
+    if isinstance(obj, str):
+        return re.sub(r"\{([a-zA-Z0-9_]+)\}",
+                      lambda m: str(mapping[m.group(1)]) if m.group(1) in mapping else m.group(0),
+                      obj)
+    if isinstance(obj, dict):
+        return {k: render_template(v, mapping) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [render_template(v, mapping) for v in obj]
+    return obj
+
+
+def totp_code(secret) -> str | None:
+    """Mã TOTP hiện tại từ secret base32 (None nếu thiếu pyotp/secret)."""
+    if not secret:
+        return None
+    try:
+        import pyotp
+        return pyotp.TOTP(secret).now()
+    except Exception:
+        return None
 
 
 def extract_token(resp_json: dict, dotted_path: str) -> str | None:

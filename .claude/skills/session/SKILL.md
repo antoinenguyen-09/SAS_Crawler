@@ -16,12 +16,24 @@ python .claude/skills/session/session.py --run-dir "$RUN_DIR" --base-url <URL> \
   --role <ROLE> --username <USER> --secret "<MẬT_KHẨU>" --recipe-file "$RUN_DIR/../recipe.json"
 ```
 `recipe.json`: `{path, method, body:{email:"{username}",password:"{secret}"}, token_json_path}`.
-**An toàn:** mật khẩu + session token chỉ nằm trong `runs/` (đã gitignore) — không lên git;
-manifest redact. Trên target thật, cân nhắc lịch sử shell khi truyền `--secret`.
+
+### Login ĐA BƯỚC (2FA/OTP) — khai `verify` trong recipe
+Nếu login trả CHALLENGE (không token) thay vì token, thêm bước `verify` → `session.py`
+tự gửi OTP, KHÔNG phải làm tay:
+```json
+"verify": {
+  "path": "/api/auth/verify-2fa", "method": "POST",
+  "challenge_json_path": "challenge_id",
+  "body": {"challenge_id": "{challenge}", "code": "{otp}"},
+  "otp": "123456"            // OTP tĩnh (demo/test); HOẶC "totp_secret":"<base32>" (cần pyotp)
+}
+```
+`{challenge}` lấy từ response login theo `challenge_json_path`; `{otp}` từ `otp`/`totp_secret`.
+**An toàn:** mật khẩu + token chỉ nằm trong `runs/` (gitignore); manifest redact.
 
 ## Phán đoán (việc của BẠN)
-- Login trả `requires_2fa` / không có token → role đó cần **browser-login** (SSO/MFA/CSRF);
-  ghi nhận là GAP tạm, hoặc viết adapter `runs/<slug>/adapters/login.py` cho site đó.
+- Login trả `requires_2fa`/challenge → khai `verify` (ở trên). Nếu là **form HTML + CSRF /
+  SSO** (không phải JSON) → cần **browser-login** (viết adapter `runs/<slug>/adapters/login.py`).
 - Phân biệt **401 hết-hạn vs 401 authz-thật**: bắn liveness probe (`/me`) — cùng 401 ⇒
   session chết (re-login); 200 ⇒ authz thật (ghi vào ma trận). Bỏ bước này ⇒ nhiễm độc ma trận.
 - Hết hạn → re-login role đó, KHÔNG mất tiến độ các role khác.

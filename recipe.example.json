@@ -5,5 +5,14 @@
   "body": { "email": "{username}", "password": "{secret}" },
   "token_json_path": "access_token",
   "auth_header": "Authorization",
-  "auth_scheme": "Bearer"
+  "auth_scheme": "Bearer",
+
+  "_verify_note": "BỎ 'verify' nếu app không có 2FA. Nếu có: login trả challenge (không token) -> session.py tự gửi OTP. 'otp' = OTP tĩnh (demo/test); hoặc 'totp_secret' = secret base32 (cần pyotp) để tự tính mã.",
+  "verify": {
+    "path": "/api/auth/verify-2fa",
+    "method": "POST",
+    "challenge_json_path": "challenge_id",
+    "body": { "challenge_id": "{challenge}", "code": "{otp}" },
+    "otp": "123456"
+  }
 }
