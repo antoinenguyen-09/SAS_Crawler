@@ -1,6 +1,6 @@
 ---
 name: session
-description: Đăng nhập đa-role và quản lý session (token/cookie) cho crawl. Dùng khi cần lấy phiên đăng nhập của từng role trước khi crawl/probe. Login HTTP-JSON qua recipe; 2FA/SSO cần browser-login (chưa tự động). Script co-located session.py.
+description: Đăng nhập đa-role và quản lý session (token/cookie) cho crawl. Dùng khi cần lấy phiên đăng nhập của từng role trước khi crawl/probe. Login HTTP-JSON qua recipe; 2FA/OTP qua recipe `verify`; form HTML+CSRF / SSO qua recipe `browser` (Playwright, tự động). Script co-located session.py.
 ---
 
 # session — login đa-role (§7.4)
@@ -31,9 +31,33 @@ tự gửi OTP, KHÔNG phải làm tay:
 `{challenge}` lấy từ response login theo `challenge_json_path`; `{otp}` từ `otp`/`totp_secret`.
 **An toàn:** mật khẩu + token chỉ nằm trong `runs/` (gitignore); manifest redact.
 
+### Login FORM HTML + CSRF / SSO — khai `browser` trong recipe (Playwright, TỰ ĐỘNG)
+Nếu login KHÔNG phải JSON mà là **form HTML** (có hidden CSRF) hoặc **SSO** (redirect),
+dùng `browser`: `session.py` lái browser thật điền form → **CSRF/hidden field tự đi kèm**
+(submit form thật), SSO redirect chạy trong browser → thu **cookies** (+ bearer ở
+localStorage nếu có) + `storage_state`. KHÔNG cần viết adapter.
+```json
+"browser": {
+  "login_url": "/login",            // trang có form (tương đối hoặc tuyệt đối)
+  "username_selector": "",          // để trống = tự dò (email/user/text)
+  "password_selector": "",          // để trống = tự dò (input[type=password])
+  "submit_selector": "",            // để trống = tự dò (nút submit) hoặc Enter
+  "success_url_contains": "/dashboard",  // chờ URL chứa chuỗi này = login xong
+  "token_ls_key": "access_token",   // (tuỳ) lấy JWT ở localStorage làm Bearer
+  "wait_ms": 1500
+}
+```
+- `"type":"browser"` (hoặc chỉ khai `browser`, không `path`) → DÙNG LUÔN browser-login.
+- Khai CẢ `path` lẫn `browser` → thử HTTP-JSON trước, lỗi thì **fallback** browser.
+- Session cookie chạy được ở MỌI skill (authz/synth/guess/surface/seeding) vì `auth_header`
+  tự thêm header `Cookie`; ui-crawler tái dùng `storage_state` để crawl đúng phiên.
+- Thất bại (không thu được cookie/token) → **raise, KHÔNG lưu session rỗng** (tránh nhiễm độc).
+- CSRF kiểu-API (adapter tự POST form) có thể trích token bằng `httpkit.csrf_from_html`.
+
 ## Phán đoán (việc của BẠN)
-- Login trả `requires_2fa`/challenge → khai `verify` (ở trên). Nếu là **form HTML + CSRF /
-  SSO** (không phải JSON) → cần **browser-login** (viết adapter `runs/<slug>/adapters/login.py`).
+- Login trả `requires_2fa`/challenge → khai `verify`. Form HTML+CSRF / SSO → khai `browser`
+  (ở trên). Chỉ khi cả hai không hợp (vd captcha, luồng lạ) mới viết adapter
+  `runs/<slug>/adapters/login.py`.
 - Phân biệt **401 hết-hạn vs 401 authz-thật**: bắn liveness probe (`/me`) — cùng 401 ⇒
   session chết (re-login); 200 ⇒ authz thật (ghi vào ma trận). Bỏ bước này ⇒ nhiễm độc ma trận.
 - Hết hạn → re-login role đó, KHÔNG mất tiến độ các role khác.

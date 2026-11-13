@@ -16,7 +16,9 @@ for _s in (sys.stdout, sys.stderr):
 import argparse
 import json
 
-from apidiscovery.httpkit import build_session, extract_token, render_template, totp_code
+from apidiscovery.httpkit import (build_cookie_session, build_session, cookies_from_storage_state,
+                                  extract_token, render_template, token_from_storage_state,
+                                  totp_code)
 from apidiscovery.runstore import RunStore
 
 
@@ -34,6 +36,91 @@ def _verify_2fa(client, base_url, recipe, login_resp):
         return None
     return extract_token(r.json(), v.get("token_json_path",
                                          recipe.get("token_json_path", "access_token")))
+
+
+def _fill_first(page, selectors, value):
+    """Điền `value` vào ô đầu tiên khớp một trong các selector. True nếu điền được."""
+    for sel in selectors:
+        try:
+            el = page.query_selector(sel)
+            if el and el.is_visible():
+                el.fill(value)
+                return True
+        except Exception:
+            continue
+    return False
+
+
+def browser_login(base_url: str, recipe: dict, username: str, secret: str) -> dict:
+    """Login bằng BROWSER THẬT (Playwright) cho form HTML + CSRF / SSO.
+
+    CSRF được xử lý MIỄN PHÍ: submit form thật nên hidden field csrf/token đi kèm
+    tự động; SSO redirect cũng chạy trong browser. Kết thúc: thu cookies (+ bearer
+    trong localStorage nếu có) + storage_state → session dạng cookie.
+
+    recipe['browser'] = {login_url, username_selector?, password_selector?,
+      submit_selector?, success_url_contains?, token_ls_key?, wait_ms?}
+    """
+    from playwright.sync_api import sync_playwright
+
+    b = recipe.get("browser", {})
+    login_url = b.get("login_url", "/login")
+    if not login_url.startswith("http"):
+        login_url = base_url.rstrip("/") + "/" + login_url.lstrip("/")
+    user_sels = ([b["username_selector"]] if b.get("username_selector") else []) + [
+        "input[type=email]", "input[name*=email i]", "input[name*=user i]",
+        "input[id*=email i]", "input[id*=user i]", "input[type=text]"]
+    pass_sels = ([b["password_selector"]] if b.get("password_selector") else []) + [
+        "input[type=password]", "input[name*=pass i]", "input[id*=pass i]"]
+    submit_sels = ([b["submit_selector"]] if b.get("submit_selector") else []) + [
+        "button[type=submit]", "input[type=submit]",
+        "button:has-text('Login')", "button:has-text('Sign in')",
+        "button:has-text('Đăng nhập')", "button"]
+    wait_ms = int(b.get("wait_ms", 1500))
+    success = b.get("success_url_contains")
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        ctx = browser.new_context()
+        page = ctx.new_page()
+        page.goto(login_url, wait_until="networkidle", timeout=20000)
+        if not _fill_first(page, user_sels, username):
+            browser.close()
+            raise RuntimeError("Không thấy ô username ở %s — khai 'username_selector' "
+                               "trong recipe.browser." % login_url)
+        if not _fill_first(page, pass_sels, secret):
+            browser.close()
+            raise RuntimeError("Không thấy ô password ở %s — khai 'password_selector'." % login_url)
+        clicked = False
+        for sel in submit_sels:
+            try:
+                el = page.query_selector(sel)
+                if el and el.is_visible():
+                    el.click(timeout=3000)
+                    clicked = True
+                    break
+            except Exception:
+                continue
+        if not clicked:
+            page.keyboard.press("Enter")       # fallback: Enter submit form
+        # Chờ login xong: ưu tiên điều kiện URL thành công; không thì networkidle + nghỉ.
+        try:
+            if success:
+                page.wait_for_url("**%s**" % success, timeout=15000)
+            else:
+                page.wait_for_load_state("networkidle", timeout=15000)
+        except Exception:
+            pass
+        page.wait_for_timeout(wait_ms)
+        state = ctx.storage_state()
+        browser.close()
+
+    cookies = cookies_from_storage_state(state)
+    token = token_from_storage_state(state, b.get("token_ls_key"))
+    if not cookies and not token:
+        raise RuntimeError("Browser-login không thu được cookie/token (đăng nhập có thể "
+                           "thất bại). Kiểm tra selector / success_url_contains / mật khẩu.")
+    return build_cookie_session(cookies, token, recipe, storage_state=state)
 
 
 def http_login(base_url: str, recipe: dict, username: str, secret: str) -> dict:
@@ -67,18 +154,42 @@ def main(argv=None) -> None:
 
     secret = args.secret or ""
     recipe = json.loads(open(args.recipe_file, encoding="utf-8").read())
-    session = http_login(args.base_url, recipe, args.username, secret)
+    # Chọn cách login: browser (form/CSRF/SSO) nếu recipe khai 'browser' hoặc
+    # type=browser; ngược lại HTTP-JSON (kèm fallback sang browser nếu khai cả hai).
+    use_browser = recipe.get("type") == "browser" or (
+        "browser" in recipe and "path" not in recipe)
+    if use_browser:
+        session = browser_login(args.base_url, recipe, args.username, secret)
+        via = "browser"
+    else:
+        try:
+            session = http_login(args.base_url, recipe, args.username, secret)
+            via = "http"
+        except Exception as e:
+            if "browser" in recipe:            # có cấu hình browser -> thử fallback
+                print("http-login lỗi (%s) -> fallback browser-login" % e, file=sys.stderr)
+                session = browser_login(args.base_url, recipe, args.username, secret)
+                via = "browser(fallback)"
+            else:
+                raise
     store = RunStore(args.run_dir)
     store.save_session(args.role, session)
 
     # Ghi observation cho chính call login (nếu không, endpoint auth bị tính "chưa gọi").
+    # Browser-login dùng path của recipe.browser.login_url (nếu có 'path' thì ưu tiên).
     from urllib.parse import urlsplit
     from apidiscovery.models.observation import ObservationRow, Outcome
     host = urlsplit(args.base_url).netloc
+    login_path = recipe.get("path") or urlsplit(
+        recipe.get("browser", {}).get("login_url", "/login")).path or "/login"
     store.append_observation(ObservationRow(
-        endpoint_template_key=[host, recipe.get("method", "POST").upper(), recipe["path"]],
+        endpoint_template_key=[host, recipe.get("method", "POST").upper(), login_path],
         actor_role=args.role, outcome=Outcome.OK_2XX, status_code=200))
-    print("login OK role=%s token=%s…" % (args.role, session["token"][:12]))
+    if session.get("token"):
+        cred = "token=%s…" % session["token"][:12]
+    else:
+        cred = "cookies=%d" % len(session.get("cookies", {}))
+    print("login OK role=%s via=%s %s" % (args.role, via, cred))
 
 
 if __name__ == "__main__":

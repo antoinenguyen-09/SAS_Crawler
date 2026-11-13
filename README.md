@@ -193,9 +193,12 @@ gần như vô dụng; giá trị của agent là ghép-chuỗi + đa-role + đo
 - **endpoint-guessing**: ứng viên xếp hạng + probe GET; `--active` dùng dấu hiệu
   **405=fake / non-405=real** để dò endpoint POST-only (MUTATING, opt-in).
 - **learn + global priors**: cộng dồn kiến thức per-target + promote cross-target.
+- **session**: login HTTP-JSON, 2FA/OTP (recipe `verify`), và **form HTML+CSRF / SSO**
+  (recipe `browser` — Playwright lái form thật, CSRF tự đi kèm, thu cookies+storage_state;
+  session cookie chạy qua mọi skill nhờ header `Cookie`).
 
 **Chưa có / làm sau (nói thẳng):**
-- **Browser-login** cho SSO/MFA/CSRF-form (hiện login JSON→token qua HTTP).
+- Login có **captcha** / ký JS phức tạp / luồng lạ → cần adapter `runs/<slug>/adapters/login.py`.
 - Endpoint ẩn hoàn toàn (0 reference JS) + app trả 404-cho-sai-method: chỉ `--active`
   (POST, mutating) mới dò được → cần target được phép.
 - Nghiêm cấm chạy lên target không được phép kiểm thử.

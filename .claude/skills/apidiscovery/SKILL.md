@@ -75,7 +75,9 @@ state + action lifecycle. (skill `app-analyzer`) → **GHI `app_model.json`** b�
 ## 2. session — login mọi role
 Đọc `runs/<slug>/accounts.json`. Với mỗi account chạy `session.py` truyền
 `--secret "<mật_khẩu>"` (mật khẩu inline trong file; xem skill `session`).
-`requires_2fa`/không token → role đó cần browser-login (ghi GAP, tiếp role khác).
+`requires_2fa`/challenge → khai `verify` trong recipe (OTP). Form HTML+CSRF / SSO →
+khai `browser` trong recipe (session.py lái Playwright, tự động). Chỉ ghi GAP + tiếp
+role khác khi cả hai cách đều không login được (vd captcha).
 
 ## 3. Discovery đa kênh — chạy HẾT (không kênh nào đủ một mình)
 ```bash
@@ -173,7 +175,7 @@ target. Dấu hiệu & cách xử lý:
 | Token lưu ở localStorage key lạ; nav/selector khác | `runs/<slug>/target.json` (`token_ls_key`, `nav_selectors`) |
 | ID dạng riêng (prefix lạ) → templatize/resolve sai | `target.json` (`id_hints`), vd `["doc-","usr-"]` |
 | Browser không lái sâu (SPA hash, wizard đặc thù) | `runs/<slug>/adapters/crawl.py` hook `drive(page, crumb)` |
-| Login đặc thù (CSRF/SSO/MFA) | `recipe.json` + (nếu cần) browser-login thủ công |
+| Login đặc thù (CSRF/SSO/MFA) | `recipe.json`: `verify` (OTP) / `browser` (form+CSRF/SSO, tự động) |
 | Phân loại lỗi theo ngôn ngữ/format riêng | `runs/<slug>/adapters/error.py` |
 
 **KHÔNG bao giờ sửa `apidiscovery/*` hay script skill lúc chạy** — cải tiến generic đi qua

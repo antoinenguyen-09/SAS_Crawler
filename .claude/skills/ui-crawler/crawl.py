@@ -258,18 +258,26 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
     from playwright.sync_api import sync_playwright
 
     host = urlsplit(base_url).netloc
-    token = session["token"]
-    auth = {session.get("auth_header", "Authorization"):
-            (session.get("auth_scheme", "Bearer") + " " + token).strip()}
+    token = session.get("token")                 # cookie-session (browser-login) có thể thiếu token
+    auth = {}
+    if token:
+        auth = {session.get("auth_header", "Authorization"):
+                (session.get("auth_scheme", "Bearer") + " " + token).strip()}
     selectors = ", ".join(call_hook(adapter, "nav_selectors", cfg.nav_selectors))
     crumb = ["(home)"]
     captured = []
 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True)
-        ctx = browser.new_context(extra_http_headers=auth)
-        ctx.add_init_script("try{localStorage.setItem(%r,%r);}catch(e){}"
-                            % (cfg.token_ls_key, token))
+        # Browser-login: tái dùng storage_state (cookies + localStorage) đã lưu ->
+        # crawl đi đúng phiên đăng nhập (SSO/cookie) mà không cần Bearer.
+        ctx_kw = {"extra_http_headers": auth} if auth else {}
+        if session.get("storage_state"):
+            ctx_kw["storage_state"] = session["storage_state"]
+        ctx = browser.new_context(**ctx_kw)
+        if token:
+            ctx.add_init_script("try{localStorage.setItem(%r,%r);}catch(e){}"
+                                % (cfg.token_ls_key, token))
         page = ctx.new_page()
 
         def on_request(req):

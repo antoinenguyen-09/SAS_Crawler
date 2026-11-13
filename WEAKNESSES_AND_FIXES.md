@@ -39,7 +39,7 @@ Each axis maps to weakness classes below:
 | **API namespaces** | single mount (`/api`) / multi mount (`/api` + `/rest` + versioned `/api/v1`…) | multi → D1, Remaining #2 |
 | **State gating** | endpoints requiring records in specific lifecycle states (PRs, hooks, approvals, jobs) | yes → Remaining #1 |
 | **Spec exposure** | none / exposed OpenAPI or Swagger UI at some path | exposed → introspection channel (bonus only; never required) |
-| **Auth shape** | JSON→token login / form+CSRF / SSO/MFA | form/SSO → Remaining #6 |
+| **Auth shape** | JSON→token login / form+CSRF / SSO/MFA | JSON+2FA + form/CSRF/SSO ✅ (recipe `browser`); captcha/JS-sig → adapter |
 
 ### 0.3 Pre-flight classification — 6 requests, run before every crawl
 
@@ -416,7 +416,7 @@ made guess skip known paths (0 wasted probes).
 | 3 | **Per-method error-convention inconsistency** | anonymous GET-garbage ≠ anonymous DELETE-garbage status during pre-flight | collect anonymous baselines **per method**; extend allow-oracle sweep to `{id}` templates and secondary namespaces |
 | 4 | **Corpus guessing needs semantics** | mechanical mirror rules yield ~0 hits on any irregular API | LLM reads the corpus and emits candidates through the gate (never verdicts) |
 | 5 | **Recall estimator uncalibrated** | estimator's three regimes give unusable numbers (overconfident / degenerate-conservative / useless-without-GT) | accumulate (estimate, truth) pairs across ≥3 ground-truthed targets → calibration curve; report verified-2xx + confidence tiers as the primary output, estimator as footnote |
-| 6 | **Form/CSRF/SSO logins unsupported** | the JSON-login recipe fails; login page is an HTML form | browser-login fallback (UI automation + CSRF extraction) as a `session.py` fallback |
+| 6 | **Form/CSRF/SSO logins unsupported** | the JSON-login recipe fails; login page is an HTML form | ✅ DONE — `session.browser_login` (Playwright): recipe `browser` block drives the real form (CSRF carried for free) / SSO redirect → cookies+storage_state; `auth_header` folds in `Cookie` so cookie-sessions work in every skill; falls through from a failed HTTP login |
 | 7 | **Zero-reference endpoints** (no client calls them; challenge/ops-only) | product knowledge or challenge docs are the only source | LLM-conditioned guessing layer (design §9.1); accept as inherent black-box limit otherwise |
 | 8 | **Output honesty without ground truth** | no spec → any "recall %" is fiction | default report = verified-2xx count + confidence tiers + explicitly-labeled estimate bounds |
 

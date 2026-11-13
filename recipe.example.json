@@ -14,5 +14,16 @@
     "challenge_json_path": "challenge_id",
     "body": { "challenge_id": "{challenge}", "code": "{otp}" },
     "otp": "123456"
+  },
+
+  "_browser_note": "BỎ 'browser' nếu login là HTTP-JSON (ở trên). Dùng khi login là FORM HTML + CSRF hoặc SSO (redirect): session.py lái Playwright điền form THẬT -> CSRF/hidden field tự đi kèm, SSO redirect chạy trong browser -> thu cookies (+ bearer trong localStorage nếu có) + storage_state. Selector để trống = tự dò (email/password/submit). Đặt 'type':'browser' để DÙNG LUÔN browser; để cả 'path' lẫn 'browser' = thử HTTP trước, lỗi thì fallback browser.",
+  "browser": {
+    "login_url": "/login",
+    "username_selector": "",
+    "password_selector": "",
+    "submit_selector": "",
+    "success_url_contains": "/dashboard",
+    "token_ls_key": "access_token",
+    "wait_ms": 1500
   }
 }
