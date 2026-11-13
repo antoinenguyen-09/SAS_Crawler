@@ -25,5 +25,15 @@
     "success_url_contains": "/dashboard",
     "token_ls_key": "access_token",
     "wait_ms": 1500
+  },
+
+  "_oauth2_note": "DÙNG khi REST/FHIR nằm sau OAuth2 (JS app KHÔNG tham chiếu -> harvest/crawl mù; probe toàn 401). Đặt 'type':'oauth2' -> session.py POST form tới token endpoint lấy Bearer -> mọi skill thấy hết endpoint (401 -> 403/422/2xx). grant 'password' cần username/secret (từ accounts); 'client_credentials' chỉ cần client. client_id/secret: tạo API client ở admin UI hoặc RFC7591 dynamic registration (tuỳ app).",
+  "oauth2": {
+    "token_url": "/oauth2/default/token",
+    "grant_type": "password",
+    "client_id": "",
+    "client_secret": "",
+    "scope": "openid api:oemr",
+    "token_json_path": "access_token"
   }
 }

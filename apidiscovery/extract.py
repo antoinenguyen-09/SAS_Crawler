@@ -36,6 +36,24 @@ def _is_asset(path: str) -> bool:
     return bare.endswith(_ASSET_EXT)
 
 
+# Ký tự KHÔNG xuất hiện trong path REST/trang thật nhưng có trong mảnh JS/regex đã
+# minify (vd '/\|?*]/g,' là regex literal) — W7. KHÔNG gồm '{}' vì '${pid}' là nội suy
+# template-literal của endpoint THẬT (được giữ, chuẩn hoá sau).
+_JUNK_CHARS = set("\\|*`<>[] \t\n")
+
+
+def _valid_literal_path(path: str) -> bool:
+    """Path literal (lớp 1) trông như endpoint THẬT? Loại rác regex/JS đã minify.
+
+    Bỏ: chứa metachar regex ('\\ | * ` < > [ ]', khoảng trắng) — vd '/\\|?*]/g,' là
+    regex literal, không phải endpoint; rỗng hoặc chỉ '/'.
+    """
+    bare = path.split("?", 1)[0].split("#", 1)[0]
+    if not bare or bare == "/":
+        return False
+    return not any(c in _JUNK_CHARS for c in bare)
+
+
 def _build_template(chain: str) -> str | None:
     """Ghép một chain thành path template; phần biến -> {id}. None nếu không ra path."""
     parts = re.split(r"\s*\+\s*", chain.strip())
@@ -82,5 +100,7 @@ def extract_paths(text: str) -> set[str]:
             continue
         if _is_asset(path):                          # tài nguyên tĩnh
             continue
-        out.add(path)
+        if not _valid_literal_path(path):            # rác regex/JS minify (W7)
+            continue
+        out.add(path.split("#", 1)[0])
     return out

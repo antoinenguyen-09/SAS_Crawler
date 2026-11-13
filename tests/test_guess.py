@@ -43,3 +43,25 @@ def test_parse_candidates_methods_and_comments():
 
 def test_roots_skips_id_segments():
     assert guess._roots({("GET", "/api/{id}/x"), ("GET", "/api/orders")}) == {"orders"}
+
+
+# --- W6: app server-rendered (.php) — ứng viên sibling trong thư mục (bench OpenEMR) ---
+
+def test_php_candidates_siblings_in_observed_dirs():
+    observed = {("GET", "/interface/new/new.php"), ("GET", "/interface/main/main.php")}
+    c = guess.php_candidates(observed)
+    assert "/interface/new/list.php" in c          # sibling generic
+    assert "/interface/new/edit.php" in c
+    assert "/interface/main/report.php" in c
+    assert "/interface/new/new_list.php" in c       # biến thể quanh trang đã thấy
+    assert all(p.endswith(".php") for p in c)
+
+
+def test_php_candidates_empty_for_rest_app():
+    # App REST (không .php) -> rỗng, không nhiễu.
+    assert guess.php_candidates({("GET", "/api/users"), ("GET", "/api/orders/{id}")}) == []
+
+
+def test_candidates_includes_php_family_when_php_seen():
+    c = guess.candidates({("GET", "/interface/patient/demographics.php")})
+    assert "/interface/patient/list.php" in c

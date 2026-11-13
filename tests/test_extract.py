@@ -55,3 +55,26 @@ def test_ignores_static_assets():
 def test_dedups():
     txt = '"/api/a" ... "/api/a" ... "/api/a"'
     assert extract_paths(txt) == {"/api/a"}
+
+
+# --- W7: loại rác regex/JS đã minify (bench OpenEMR) ----------------------
+
+def test_drops_regex_artifact_literals():
+    # '/\|?*]/g' là regex literal dính trong chuỗi, không phải endpoint.
+    txt = r'''x = "/\|?*]/g"; y = "/api/real"'''
+    got = extract_paths(txt)
+    assert "/api/real" in got
+    assert not any("\\" in p or "|" in p or "*" in p or "]" in p for p in got)
+
+
+def test_keeps_template_literal_interpolation_path():
+    # '${pid}' là nội suy template-literal của endpoint THẬT -> vẫn giữ (không coi là rác).
+    got = extract_paths("const u = `/api/projects/${pid}`;")
+    assert "/api/projects/${pid}" in got
+
+
+def test_keeps_php_page_path():
+    # App server-rendered: trang .php là endpoint THẬT -> không bị lọc như asset.
+    got = extract_paths('a="/interface/new/new.php"; b="/portal/home.php"')
+    assert "/interface/new/new.php" in got
+    assert "/portal/home.php" in got

@@ -1,7 +1,7 @@
 """login — hàm thuần: render body, trích token, dựng session."""
 
-from apidiscovery.httpkit import (auth_header, build_cookie_session, build_session,
-                                  cookie_header_value, cookies_from_storage_state,
+from apidiscovery.httpkit import (auth_header, build_cookie_session, build_oauth2_form,
+                                  build_session, cookie_header_value, cookies_from_storage_state,
                                   csrf_from_html, extract_token, render_body,
                                   render_template, token_from_storage_state, totp_code)
 
@@ -116,3 +116,26 @@ def test_build_cookie_session_keeps_storage_state():
     st = {"cookies": [{"name": "sid", "value": "s1"}], "origins": []}
     s = build_cookie_session({"sid": "s1"}, storage_state=st)
     assert s["storage_state"] is st and s["cookies"] == {"sid": "s1"}
+
+
+# --- W2: OAuth2 token request (REST/FHIR sau OAuth2, bench OpenEMR) --------
+
+def test_oauth2_password_grant_form():
+    o = {"grant_type": "password", "client_id": "cid", "client_secret": "sec",
+         "scope": "openid api:oemr"}
+    form = build_oauth2_form(o, "admin", "pass")
+    assert form == {"grant_type": "password", "client_id": "cid", "client_secret": "sec",
+                    "scope": "openid api:oemr", "username": "admin", "password": "pass"}
+
+
+def test_oauth2_client_credentials_omits_user():
+    form = build_oauth2_form({"grant_type": "client_credentials", "client_id": "cid"},
+                             "ignored", "ignored")
+    assert form == {"grant_type": "client_credentials", "client_id": "cid"}
+    assert "username" not in form and "password" not in form
+
+
+def test_oauth2_extra_fields_and_default_grant():
+    form = build_oauth2_form({"extra": {"user_role": "users"}}, "u", "p")
+    assert form["grant_type"] == "password"       # mặc định
+    assert form["user_role"] == "users" and form["username"] == "u"

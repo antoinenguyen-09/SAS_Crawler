@@ -111,6 +111,26 @@ def cookie_header_value(cookies: dict) -> str:
     return "; ".join("%s=%s" % (k, v) for k, v in (cookies or {}).items())
 
 
+def build_oauth2_form(oauth: dict, username: str, secret: str) -> dict:
+    """Body form-encoded cho OAuth2 token endpoint (grant password/client_credentials).
+
+    App có REST/FHIR sau OAuth2 (vd OpenEMR) không lộ API trong JS: phải lấy Bearer
+    qua token endpoint. grant 'password' dùng username/secret; 'client_credentials'
+    chỉ dùng client_id/secret. 'extra' chèn field tuỳ app (vd user_role).
+    """
+    gt = oauth.get("grant_type", "password")
+    form = {"grant_type": gt}
+    for k in ("client_id", "client_secret", "scope"):
+        if oauth.get(k):
+            form[k] = oauth[k]
+    if gt == "password":
+        form["username"] = username
+        form["password"] = secret
+    for k, v in (oauth.get("extra") or {}).items():
+        form[k] = v
+    return form
+
+
 def extract_token(resp_json: dict, dotted_path: str) -> str | None:
     """Lấy token theo đường dẫn dotted, vd 'data.access_token'."""
     cur = resp_json

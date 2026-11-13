@@ -16,6 +16,11 @@ Script sinh ứng viên ĐÃ XẾP HẠNG từ endpoint đã thấy (đổi vers
 /metrics /usage, sibling /export /schedules /usage…) + wordlist global. Hit → endpoints.json
 (channel pattern_llm). CŨNG re-probe endpoint introspection-only để xác nhận BLACK-BOX.
 
+**App server-rendered (.php) — W6:** nếu endpoint đã thấy có trang `.php` (OpenEMR,
+nhiều app PHP), script tự sinh thêm **trang sibling trong CÙNG thư mục** (list/add/edit/
+view/report/… + biến thể `x_list.php`, `x_add.php`) — convention `/api/v2/...` generic
+KHÔNG trúng app PHP. Rỗng với app REST (không nhiễu).
+
 **Verdict theo DẤU VÂN TAY (A1/A2/A3):** script tự thu 2 baseline GET + 2 baseline POST
 tới path RÁC → mọi ứng viên qua `probing.api_get_verdict/api_post_verdict`: catch-all
 HTML (SSR/SPA) → loại; lỗi generic 400/500 (app error-sloppy) → `unknown` (KHÔNG ghi);

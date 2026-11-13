@@ -24,15 +24,20 @@ import inspect
 import json
 from urllib.parse import urlsplit
 
+from apidiscovery.capture import is_capturable
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
 from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
 from apidiscovery.targetkit import call_hook, load_adapter, load_target_config
 
 
-def _default_capture(url, host):
-    parts = urlsplit(url)
-    return parts.netloc == host and "/api" in parts.path
+def _default_capture(url, host, resource_type=None, method="GET"):
+    """Mặc định: bắt mọi request động cùng host (không chỉ '/api') — W1.
+
+    App server-rendered (PHP/Rails/Django) gọi '/x.php', '/portal/…' chứ không '/api';
+    lọc theo tài nguyên-tĩnh thay vì theo tiền tố path.
+    """
+    return is_capturable(url, host, resource_type, method)
 
 
 def _try_forms(page, crumb, maxn=8):
@@ -281,8 +286,9 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
         page = ctx.new_page()
 
         def on_request(req):
+            rtype = getattr(req, "resource_type", None)
             if not call_hook(adapter, "should_capture",
-                             _default_capture(req.url, host), req.url):
+                             _default_capture(req.url, host, rtype, req.method), req.url):
                 return
             body = None
             if req.method in ("POST", "PUT", "PATCH"):
@@ -314,7 +320,15 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
                 ok = False
             if not ok:
                 # Fallback: vòng phẳng (không dựng được cây menu) — vẫn gắn "Home >".
-                for h in page.query_selector_all(selectors)[:max_clicks]:
+                # W5: gom element từ MỌI frame (app nhúng trang qua iframe, vd OpenEMR)
+                # — nếu chỉ đọc top frame thì bỏ sót link trong frame con.
+                els = []
+                for fr in page.frames:
+                    try:
+                        els += fr.query_selector_all(selectors)
+                    except Exception:
+                        continue
+                for h in els[:max_clicks]:
                     try:
                         txt = (h.inner_text() or "").strip().split("\n")[0][:28] or "(click)"
                         route = page.url.split("#/")[-1] if "#/" in page.url else ""

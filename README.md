@@ -183,7 +183,7 @@ seed → probe → report → learn.
 gospider **0.6%** — SPA + API nối-chuỗi-JS + auth + endpoint ẩn khiến crawler link/JS
 gần như vô dụng; giá trị của agent là ghép-chuỗi + đa-role + đoán + **gọi được**.
 
-**139 test xanh** cho phần lõi (toán + body-synthesis + probing + idpool + …).
+**205 test xanh** cho phần lõi (toán + body-synthesis + probing + idpool + capture + …).
 
 **Kỹ thuật chính (đều có test / đo được):**
 - Ghép **chuỗi nối JS** `"/api/x/"+id+"/y"` → `/api/x/{id}/y` (extractor).
@@ -193,12 +193,18 @@ gần như vô dụng; giá trị của agent là ghép-chuỗi + đa-role + đo
 - **endpoint-guessing**: ứng viên xếp hạng + probe GET; `--active` dùng dấu hiệu
   **405=fake / non-405=real** để dò endpoint POST-only (MUTATING, opt-in).
 - **learn + global priors**: cộng dồn kiến thức per-target + promote cross-target.
-- **session**: login HTTP-JSON, 2FA/OTP (recipe `verify`), và **form HTML+CSRF / SSO**
-  (recipe `browser` — Playwright lái form thật, CSRF tự đi kèm, thu cookies+storage_state;
-  session cookie chạy qua mọi skill nhờ header `Cookie`).
+- **session**: login HTTP-JSON, 2FA/OTP (`verify`), **form HTML+CSRF / SSO** (`browser` —
+  Playwright lái form thật, CSRF tự đi kèm, thu cookies+storage_state; cookie-session chạy
+  qua mọi skill nhờ header `Cookie`), và **REST/FHIR sau OAuth2** (`oauth2` — token endpoint
+  → Bearer, mở khoá API mà JS không tham chiếu).
+- **App server-rendered (PHP/Rails/Django)**: ui-crawler bắt **mọi request động cùng host**
+  (không chỉ `/api`: cả `/x.php`, `/portal/…`), gom link trong **iframe**; endpoint-guessing
+  sinh **trang `.php` sibling**. (bài học benchmark OpenEMR — W1/W5/W6/W7.)
 
 **Chưa có / làm sau (nói thẳng):**
 - Login có **captcha** / ký JS phức tạp / luồng lạ → cần adapter `runs/<slug>/adapters/login.py`.
+- OAuth2 cần **client_id/secret**: tạo API client (admin UI / RFC7591) là bước phán đoán
+  riêng target, chưa tự động.
 - Endpoint ẩn hoàn toàn (0 reference JS) + app trả 404-cho-sai-method: chỉ `--active`
   (POST, mutating) mới dò được → cần target được phép.
 - Nghiêm cấm chạy lên target không được phép kiểm thử.

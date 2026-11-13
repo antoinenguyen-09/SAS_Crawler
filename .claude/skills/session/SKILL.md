@@ -1,6 +1,6 @@
 ---
 name: session
-description: Đăng nhập đa-role và quản lý session (token/cookie) cho crawl. Dùng khi cần lấy phiên đăng nhập của từng role trước khi crawl/probe. Login HTTP-JSON qua recipe; 2FA/OTP qua recipe `verify`; form HTML+CSRF / SSO qua recipe `browser` (Playwright, tự động). Script co-located session.py.
+description: Đăng nhập đa-role và quản lý session (token/cookie) cho crawl. Dùng khi cần lấy phiên đăng nhập của từng role trước khi crawl/probe. Login HTTP-JSON qua recipe; 2FA/OTP qua `verify`; form HTML+CSRF / SSO qua `browser` (Playwright); REST/FHIR sau OAuth2 qua `oauth2` (token endpoint → Bearer). Script co-located session.py.
 ---
 
 # session — login đa-role (§7.4)
@@ -54,10 +54,25 @@ localStorage nếu có) + `storage_state`. KHÔNG cần viết adapter.
 - Thất bại (không thu được cookie/token) → **raise, KHÔNG lưu session rỗng** (tránh nhiễm độc).
 - CSRF kiểu-API (adapter tự POST form) có thể trích token bằng `httpkit.csrf_from_html`.
 
+### REST/FHIR sau OAuth2 — khai `oauth2` trong recipe
+Nếu app có REST/FHIR mà **JS không tham chiếu** (client ngoài gọi) → harvest/crawl MÙ,
+probe toàn 401. Lấy **Bearer** qua token endpoint để mọi skill thấy hết (401→403/422/2xx):
+```json
+"oauth2": {
+  "token_url": "/oauth2/default/token",
+  "grant_type": "password",          // hoặc "client_credentials"
+  "client_id": "...", "client_secret": "...",
+  "scope": "openid api:oemr", "token_json_path": "access_token"
+}
+```
+`type:"oauth2"` → dùng luôn. grant `password` lấy username/secret từ accounts;
+`client_credentials` chỉ cần client. **client_id/secret**: tạo API client ở admin UI
+hoặc RFC7591 dynamic registration (tuỳ app — việc phán đoán của BẠN).
+
 ## Phán đoán (việc của BẠN)
-- Login trả `requires_2fa`/challenge → khai `verify`. Form HTML+CSRF / SSO → khai `browser`
-  (ở trên). Chỉ khi cả hai không hợp (vd captcha, luồng lạ) mới viết adapter
-  `runs/<slug>/adapters/login.py`.
+- Login trả `requires_2fa`/challenge → `verify`. Form HTML+CSRF / SSO → `browser`.
+  REST/FHIR sau OAuth2 → `oauth2`. Chỉ khi không cách nào hợp (captcha, ký JS, luồng lạ)
+  mới viết adapter `runs/<slug>/adapters/login.py`.
 - Phân biệt **401 hết-hạn vs 401 authz-thật**: bắn liveness probe (`/me`) — cùng 401 ⇒
   session chết (re-login); 200 ⇒ authz thật (ghi vào ma trận). Bỏ bước này ⇒ nhiễm độc ma trận.
 - Hết hạn → re-login role đó, KHÔNG mất tiến độ các role khác.

@@ -16,9 +16,9 @@ for _s in (sys.stdout, sys.stderr):
 import argparse
 import json
 
-from apidiscovery.httpkit import (build_cookie_session, build_session, cookies_from_storage_state,
-                                  extract_token, render_template, token_from_storage_state,
-                                  totp_code)
+from apidiscovery.httpkit import (build_cookie_session, build_oauth2_form, build_session,
+                                  cookies_from_storage_state, extract_token, render_template,
+                                  token_from_storage_state, totp_code)
 from apidiscovery.runstore import RunStore
 
 
@@ -36,6 +36,31 @@ def _verify_2fa(client, base_url, recipe, login_resp):
         return None
     return extract_token(r.json(), v.get("token_json_path",
                                          recipe.get("token_json_path", "access_token")))
+
+
+def oauth2_login(base_url: str, recipe: dict, username: str, secret: str) -> dict:
+    """Lấy Bearer qua OAuth2 token endpoint (REST/FHIR sau OAuth2, vd OpenEMR).
+
+    recipe['oauth2'] = {token_url, grant_type(password|client_credentials), client_id,
+      client_secret, scope, token_json_path, extra?}. Token-endpoint nhận form-encoded.
+    """
+    import httpx
+
+    o = recipe["oauth2"]
+    url = o["token_url"]
+    if not url.startswith("http"):
+        url = base_url.rstrip("/") + "/" + url.lstrip("/")
+    form = build_oauth2_form(o, username, secret)
+    with httpx.Client(timeout=15, follow_redirects=True) as client:
+        resp = client.post(url, data=form)
+        resp.raise_for_status()
+        token = extract_token(resp.json(), o.get("token_json_path", "access_token"))
+    if not token:
+        raise RuntimeError("OAuth2 không lấy được token từ %s — kiểm tra grant_type/"
+                           "client_id/scope/mật khẩu (hoặc client chưa được đăng ký)." % url)
+    # scheme/header lấy từ recipe gốc nếu có, mặc định Bearer/Authorization.
+    return build_session(token, {"auth_header": recipe.get("auth_header", "Authorization"),
+                                 "auth_scheme": recipe.get("auth_scheme", "Bearer")})
 
 
 def _fill_first(page, selectors, value):
@@ -154,11 +179,15 @@ def main(argv=None) -> None:
 
     secret = args.secret or ""
     recipe = json.loads(open(args.recipe_file, encoding="utf-8").read())
-    # Chọn cách login: browser (form/CSRF/SSO) nếu recipe khai 'browser' hoặc
-    # type=browser; ngược lại HTTP-JSON (kèm fallback sang browser nếu khai cả hai).
+    # Chọn cách login: oauth2 (token endpoint) > browser (form/CSRF/SSO) > HTTP-JSON.
+    use_oauth2 = recipe.get("type") == "oauth2" or (
+        "oauth2" in recipe and "path" not in recipe and "browser" not in recipe)
     use_browser = recipe.get("type") == "browser" or (
         "browser" in recipe and "path" not in recipe)
-    if use_browser:
+    if use_oauth2:
+        session = oauth2_login(args.base_url, recipe, args.username, secret)
+        via = "oauth2"
+    elif use_browser:
         session = browser_login(args.base_url, recipe, args.username, secret)
         via = "browser"
     else:
@@ -180,8 +209,11 @@ def main(argv=None) -> None:
     from urllib.parse import urlsplit
     from apidiscovery.models.observation import ObservationRow, Outcome
     host = urlsplit(args.base_url).netloc
-    login_path = recipe.get("path") or urlsplit(
-        recipe.get("browser", {}).get("login_url", "/login")).path or "/login"
+    login_path = (recipe.get("path")
+                  or recipe.get("oauth2", {}).get("token_url")
+                  or urlsplit(recipe.get("browser", {}).get("login_url", "/login")).path
+                  or "/login")
+    login_path = urlsplit(login_path).path or login_path
     store.append_observation(ObservationRow(
         endpoint_template_key=[host, recipe.get("method", "POST").upper(), login_path],
         actor_role=args.role, outcome=Outcome.OK_2XX, status_code=200))

@@ -79,6 +79,50 @@ def _roots(observed):
     return roots
 
 
+# Trang .php hay gặp trong MỘT thư mục của app server-rendered (generic, không riêng
+# site nào): list/thêm/sửa/xem/tìm/report… — W6 (app PHP không có tiền tố /api).
+_PHP_PAGES = ["index", "list", "add", "new", "edit", "view", "search", "report",
+              "admin", "save", "print", "summary", "delete", "detail", "manage"]
+
+
+def _php_dirs(observed):
+    """Thư mục chứa trang .php đã thấy: '/interface/new/new.php' -> '/interface/new/'."""
+    dirs = set()
+    for _m, p in observed:
+        bare = p.split("?", 1)[0]
+        if bare.endswith(".php") and "/" in bare:
+            dirs.add(bare.rsplit("/", 1)[0] + "/")
+    return dirs
+
+
+def php_candidates(observed):
+    """Ứng viên trang .php SIBLING trong các thư mục đã thấy (app server-rendered).
+
+    Khi observed có trang .php (không theo kiểu REST /api), sinh '<dir><page>.php' với
+    wordlist trang phổ biến + stem của trang đã thấy ('x.php' -> 'x_list.php').
+    Rỗng nếu app không dùng .php -> không nhiễu cho app REST.
+    """
+    dirs = _php_dirs(observed)
+    if not dirs:
+        return []
+    out, seen = [], set()
+    stems = sorted({p.split("?", 1)[0].rsplit("/", 1)[-1][:-4]
+                    for _m, p in observed
+                    if p.split("?", 1)[0].endswith(".php") and "/" in p})
+
+    def add(p):
+        if p not in seen:
+            seen.add(p)
+            out.append(p)
+    for d in sorted(dirs):
+        for pg in _PHP_PAGES:
+            add("%s%s.php" % (d, pg))
+        for st in stems:                 # biến thể quanh trang đã thấy: x_list/x_add…
+            for suf in ("_list", "_add", "_edit", "_view", "_report"):
+                add("%s%s%s.php" % (d, st, suf))
+    return out
+
+
 def candidates(observed, extra_wordlist=(), exclude=None):
     """Danh sách path ứng viên (GENERIC) ĐÃ XẾP HẠNG theo khả năng trúng.
 
@@ -102,6 +146,10 @@ def candidates(observed, extra_wordlist=(), exclude=None):
         p = w.split(" ", 1)[-1] if " " in w else w
         if p.startswith("/"):
             add(p)
+    # P1b — app server-rendered (.php): trang sibling trong thư mục đã thấy (W6).
+    # Đặt sớm vì rất trúng khi target là PHP; rỗng với app REST nên không hại.
+    for p in php_candidates(observed):
+        add(p)
     # P2 — đổi version của mỗi resource gốc: /api/v2/users, /api/v1/projects...
     for ver in ("v1", "v2", "v3"):
         for res in roots:
