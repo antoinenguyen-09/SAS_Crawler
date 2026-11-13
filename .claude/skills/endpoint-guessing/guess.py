@@ -242,16 +242,34 @@ def run_guess(run_dir, base_url, role, budget=240, active=False, candidates_file
                 return None
             return (r.status_code, r.headers.get("content-type", ""), len(r.content))
 
-        cand_files = _load_candidate_files(candidates_files)
-        cand_has_post = any(m != "GET" for _n, items in cand_files for m, _p in items)
-        post_base = []
-        if active or cand_has_post:          # POST tới path RÁC là vô hại (không có route)
-            for _ in range(2):
-                rb = _post("/api/zz-baseline-%d" % random.randint(10 ** 6, 10 ** 7))
-                if rb:
-                    post_base.append(probing.make_fingerprint(*rb))
+        def _method_probe(method, concrete):
+            """Gửi ĐÚNG method (POST/PUT/PATCH) -> (status, ct, len). None nếu lỗi/429."""
+            try:
+                r = c.request(method, urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")),
+                              headers=H, json={})
+            except Exception:
+                return None
+            if r.status_code == 429:
+                backoff[0] += 1
+                return None
+            return (r.status_code, r.headers.get("content-type", ""), len(r.content))
 
-        # (0) CANDIDATES-FILE — AI ĐỀ XUẤT, Python RA VERDICT (C1). POST cần --active.
+        _meth_base = {}                      # baseline PER-METHOD (A4/#3): mỗi method một vân tay rác
+        def _baseline_for(method):
+            if method not in _meth_base:
+                b = []
+                for _ in range(2):
+                    rb = (_post if method == "POST" else lambda p: _method_probe(method, p))(
+                        "/api/zz-baseline-%d" % random.randint(10 ** 6, 10 ** 7))
+                    if rb:
+                        b.append(probing.make_fingerprint(*rb))
+                _meth_base[method] = b
+            return _meth_base[method]
+
+        cand_files = _load_candidate_files(candidates_files)
+        post_base = _baseline_for("POST") if active else []   # dùng cho pass (3) active bên dưới
+
+        # (0) CANDIDATES-FILE — AI ĐỀ XUẤT, Python RA VERDICT (C1). Non-GET cần --active.
         for fname, items in cand_files:
             tag = "guess[file:%s]" % fname
             for m, path in items:
@@ -261,9 +279,14 @@ def run_guess(run_dir, base_url, role, budget=240, active=False, candidates_file
                     pr = _get(path)
                     if probing.api_get_verdict(*(pr or (None, "", 0)), baselines=get_base) == "api":
                         _record(path, path, pr[0], tag=tag)
-                elif active:                 # POST/PUT/… MUTATING -> chỉ khi được phép
-                    pr = _post(path)
-                    if probing.api_post_verdict(*(pr or (None, "", 0)), baselines=post_base) == "api":
+                elif not active:
+                    continue                 # method MUTATING -> chỉ khi --active
+                elif m == "DELETE":          # KHÔNG probe DELETE (phá huỷ) -> dùng method_oracle
+                    print("[BỎ QUA] DELETE %s: không probe (phá huỷ); dùng method_oracle." % path,
+                          file=sys.stderr)
+                else:                        # POST/PUT/PATCH — probe ĐÚNG method + baseline per-method
+                    pr = _method_probe(m, path)
+                    if probing.api_post_verdict(*(pr or (None, "", 0)), baselines=_baseline_for(m)) == "api":
                         _record(path, path, pr[0], method=m, tag=tag)
 
         # (1) Ứng viên mức collection (đã xếp hạng) — verdict theo vân tay.
