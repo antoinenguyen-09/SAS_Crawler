@@ -17,7 +17,7 @@ python .claude/skills/ui-crawler/crawl.py --run-dir "$RUN_DIR" --base-url <URL> 
 ## Site-specific (không hardcode trong core)
 - `target.json`: `token_ls_key`, `nav_selectors`.
 - adapter `runs/<slug>/adapters/crawl.py` hook: `nav_selectors()`, `should_capture(url)`,
-  `drive(page)` (lái wizard bespoke). Xem skill `api-discovery` §8.
+  `drive(page)` (lái wizard bespoke). Xem skill `apidiscovery` §8.
 
 ## Phán đoán (việc của BẠN)
 - Browser không bắt được XHR / view không render → kiểm `token_ls_key` đúng chưa, hoặc

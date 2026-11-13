@@ -4,10 +4,10 @@ Từ một **URL web + danh sách account (đa role)**, phát hiện **tối đa
 **không có** spec/list API. Thiết kế đầy đủ:
 [docs/api-discovery-agent-design.md](docs/api-discovery-agent-design.md).
 
-> **Trạng thái hiện tại:** pipeline discovery **đã chạy end-to-end thật** trên web
-> demo (login đa-role → recon → crawl browser XHR → probe → seed state → report)
-> theo kiến trúc **AI điều phối + toolkit Python** (103 test xanh cho phần lõi).
-> Xem [Trạng thái](#trạng-thái).
+> **Trạng thái:** chạy end-to-end thật trên web demo (login đa-role → recon → crawl
+> XHR → guess → synth gọi POST/PUT → seed → probe → report → learn), kiến trúc
+> **AI điều phối + toolkit Python** (**139 test** lõi). Black-box discovery **88%**,
+> gọi được **77%** — xem **Trạng thái & hiệu năng** bên dưới.
 
 ---
 
@@ -62,24 +62,27 @@ Xem mẫu: [accounts.example.json](accounts.example.json).
 export ADMIN_PW=admin123  MANAGER_PW=manager123  ANALYST_PW=analyst123
 ```
 
-## 4. Chạy — gọi skill `api-discovery` (cách chính)
+## 4. Chạy — gọi skill `apidiscovery` (cách chính)
 
-Pipeline discovery do **AI (Claude) điều phối theo skill** — trong ZCode, gọi skill
-**`api-discovery`** (hoặc chỉ cần yêu cầu: *"crawl http://127.0.0.1:8000 với
-accounts.json"*). AI sẽ chạy đúng trình tự, mỗi bước là một script skill có I/O rõ:
+Pipeline discovery do **AI (Claude) điều phối theo skill** — gọi `/apidiscovery <url>`
+(hoặc yêu cầu *"crawl http://127.0.0.1:8000"*). Account lưu THEO TARGET tại
+`runs/<slug>/accounts.json`; nếu chưa có, tool tạo template và hỏi bạn điền. AI chạy
+đúng trình tự, mỗi bước một script skill có I/O rõ:
 
 ```
-session          login đa-role → runs/<slug>/<stamp>/sessions/*.json (token redact)
-endpoint-harvest harvest tĩnh HTML+JS → endpoints.json        (kênh 1)
-ui-crawl         Playwright bắt XHR đa-role → crawl-*.json     (kênh 2)
-authz-matrix     probe mọi (endpoint × role) → observations.jsonl
-seeding          đẩy state theo chuỗi đa-role → mở khoá endpoint điều kiện
-reporter         templatize + dedup + Chao2 recall → report.json + matrix
-error-mining     diễn giải lỗi (VN) → quy nạp luật (error_miner.induce_rule)
+session           login đa-role → runs/<slug>/<stamp>/sessions/*.json
+endpoint-harvester harvest tĩnh HTML+JS (ghép chuỗi nối) + (nếu có) openapi → endpoints.json
+ui-crawler        Playwright bắt XHR đa-role + đặt tên breadcrumb → bodies.json
+endpoint-guessing sinh ứng viên xếp hạng + probe GET; --active dò POST-only (opt-in)
+request-synthesizer GỌI POST/PUT (id lồng + body suy từ GET/JS/enum-fix) + 2-pass re-seed
+seeding           đẩy state đa-role → mở khoá endpoint điều kiện
+authz-matrix      probe (endpoint × role) → observations → ma trận phân quyền
+reporter          templatize + dedup + Chao2 recall → report.json
+learn             gom kiến thức tái dùng → knowledge.json + góp global priors
 ```
 
-`python -m apidiscovery` vẫn dùng được để **dựng nền** một lần chạy (config + redact
-secret + workspace + manifest) nhưng **không crawl** — việc crawl là của skill.
+`python -m apidiscovery --url <URL>` **dựng nền** một lần chạy (workspace + định vị/
+tạo accounts theo target + manifest); việc crawl là của skill.
 
 Kết quả ghi vào **thư mục output cô lập theo target và theo lần chạy**:
 
@@ -102,41 +105,49 @@ Chạy **target khác** hoặc **lần khác** → thư mục khác → **không
 cd web_demo && python -m pip install -r requirements.txt && python run.py
 #   -> http://127.0.0.1:8000   (restart lại nếu bạn vừa sửa code demo)
 
-# T2 — trong ZCode: gọi skill api-discovery nhắm vào demo
+# T2 — trong ZCode: gọi /apidiscovery http://127.0.0.1:8000
 #      (hoặc tự chạy từng script trong .claude/skills/<name>/ theo SKILL.md)
 ```
 
 ## 6. Chạy test (phần đã kiểm chứng)
 
 ```bash
-python -m pytest -q        # 103 test: core logic + workspace + CLI + cô lập lần chạy
+python -m pytest -q        # 139 test: core logic + workspace + CLI + cô lập lần chạy
 ```
 
 ---
 
-## Trạng thái
+## Trạng thái & hiệu năng (đo trên web demo, đối chiếu 180 API ground-truth)
 
-**Đã chạy thật end-to-end trên web demo (verify từng bước):**
-- **Login đa-role** (admin/manager/analyst) → session token, recipe `login_recipe`.
-- **Kênh 1 — harvest tĩnh** HTML/JS: 126 path (93 `/api/`).
-- **Kênh 2 — browser XHR** (Playwright, inject token): bắt request SPA thật; đa kênh
-  làm Chao2 sắc hơn hẳn (N̂ 5356→680, recall ước lượng 1.9%→15.3%).
-- **Probe đa-role** → 378 observation, ma trận authz (115 allowed / 31 denied).
-- **Seed executor** mở khoá endpoint điều kiện: `download` 409 (khoá) **trước** khi
-  drive chuỗi analyst→submit, manager→review, admin→approve→issue, rồi **200 sau**.
-- **Report**: templatize + dedup + recall Chao2 + projection ma trận.
+End-to-end thật: login đa-role → harvest → crawl XHR → guess → synth (gọi POST/PUT) →
+seed → probe → report → learn.
 
-**Đã implement + có test (103):** ObservationTable, endpoint model/normalizer
-(`id_hints`), ước lượng recall (Chao2), control-loop bão hoà, projection ma trận,
-STG + zones, **planner seeding (ZoneSweep ⭐)**, router decisioning, error-mining
-induction, workspace cô lập per-run, targetkit (config + adapter loader), RunStore,
-extractor, CLI.
+| Chỉ số (black-box, KHÔNG dùng openapi) | Giá trị |
+|---|---|
+| **Discovery** (tìm thấy path) | **88%** (`--active`) · 79% (passive GET) |
+| **Reached** (gọi tới handler, non-404/405) | **77%** |
+| **2xx** (gọi thành công) | **67%** |
+| Discovery khi CÓ openapi (chấm độ phủ) | 91% |
+
+**So sánh crawler off-the-shelf** (cùng target, ẩn danh): katana / hakrawler **0%**,
+gospider **0.6%** — SPA + API nối-chuỗi-JS + auth + endpoint ẩn khiến crawler link/JS
+gần như vô dụng; giá trị của agent là ghép-chuỗi + đa-role + đoán + **gọi được**.
+
+**139 test xanh** cho phần lõi (toán + body-synthesis + probing + idpool + …).
+
+**Kỹ thuật chính (đều có test / đo được):**
+- Ghép **chuỗi nối JS** `"/api/x/"+id+"/y"` → `/api/x/{id}/y` (extractor).
+- **idpool** gom id tài nguyên LỒNG (`/api/projects/{id}/tasks`) + collection (`/templates`).
+- **request-synthesizer** suy body (GET-infer / JS-schema / enum-fix 422) + resolve `*_id`
+  tham chiếu + **2-pass re-seed** (tạo bản ghi ở pass 1 → gọi lại ở pass 2).
+- **endpoint-guessing**: ứng viên xếp hạng + probe GET; `--active` dùng dấu hiệu
+  **405=fake / non-405=real** để dò endpoint POST-only (MUTATING, opt-in).
+- **learn + global priors**: cộng dồn kiến thức per-target + promote cross-target.
 
 **Chưa có / làm sau (nói thẳng):**
 - **Browser-login** cho SSO/MFA/CSRF-form (hiện login JSON→token qua HTTP).
-- **Liveness probe** tự động phân biệt 401-hết-hạn vs 401-authz (hiện AI quyết live).
-- **LLM endpoint-guessing** dạng script (hiện AI làm live theo skill `endpoint-guessing`).
-- **`fixpoint_loop` tự động hoá** toàn vòng (hiện AI là orchestrator, theo SKILL.md).
+- Endpoint ẩn hoàn toàn (0 reference JS) + app trả 404-cho-sai-method: chỉ `--active`
+  (POST, mutating) mới dò được → cần target được phép.
 - Nghiêm cấm chạy lên target không được phép kiểm thử.
 
 ## Bản đồ code ↔ thiết kế
@@ -155,20 +166,20 @@ extractor, CLI.
 | `skills/reporter.py` | Projection ma trận Reachability×Identity | §6.2 |
 | `engine/orchestrator.py` | Dựng RunContext mới tinh + actor_pool | §2 |
 | `engine/saturation.py` | Đo bão hoà → tín hiệu CONTINUE/STOP | §3.3 |
-| `estimation/recall.py` | Chao/mark-recapture → recall | §8 |
-| `execution/router.py` | Quyết định HTTP-vs-browser + decision cache | §7.3 |
-| `httpkit.py` | auth/classify dùng chung cho script skill | §7 |
-| `runstore.py` | State chia sẻ JSON trong run_dir | — |
-| `targetkit.py` | target.json + loader adapter per-target | — |
-| `workspace.py` | Cô lập output `runs/<target>/<ngày_giờ>/` | — |
-| `extract.py` | Rút endpoint từ HTML/JS | §3.2 |
-| `cli.py` | Nền lần chạy: config + redact + manifest | — |
+| `estimation/recall.py` | Chao2 recall + histogram f_k (cận TRÊN) | §8 |
+| `extract.py` | Rút endpoint HTML/JS + ghép chuỗi nối | §3.2 |
+| `idpool.py` | Gom id: flat + LỒNG + collection (resolve `{id}`) | §7 |
+| `bodysynth.py` | Suy body POST/PUT: default/ref-id/enum-fix (thuần) | §7 |
+| `probing.py` | Phân loại probe: GET-exists, POST 405=fake/real | §7.3 |
+| `globalkb.py` | Priors cross-target (promote ≥2 web) | §8 |
+| `record.py` | Persist artifact skill phán đoán → learn | — |
+| `httpkit.py` · `runstore.py` · `targetkit.py` · `workspace.py` | auth/classify · state JSON · config+adapter · cô lập output | §7 / — |
 
 **Skill AI (`.claude/skills/<name>/` — SKILL.md + script `.py` cùng chỗ):**
 
-| Có script `.py` | Chỉ `.md` (phán đoán, AI làm live) |
+| Có script `.py` (chạy được) | Chỉ `.md` (phán đoán, AI làm live) |
 |---|---|
-| `api-discovery` (chính), `session`, `endpoint-harvester`, `ui-crawler`, `authz-matrix`, `seeding`, `reporter` | `app-analyzer`, `endpoint-guessing`, `request-synthesizer`, `coverage-reconciler`, `conformance-testing`, `spec-mining`, `spec-normalizer`, `endpoint-normalizer`, `error-mining` |
+| `apidiscovery` (chính), `session`, `endpoint-harvester`, `ui-crawler`, `endpoint-guessing`, `request-synthesizer`, `authz-matrix`, `seeding`, `reporter`, `learn` | `app-analyzer`, `error-mining`, `coverage-reconciler`, `conformance-testing`, `spec-mining`, `spec-normalizer`, `endpoint-normalizer` |
 
 ## Stack
 Python 3.11+ · pydantic v2 · asyncio · Protocol/ABC · Playwright (browser) · httpx (HTTP).

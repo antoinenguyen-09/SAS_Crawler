@@ -43,18 +43,28 @@ def test_chao2_with_doubletons(est):
     r = est.estimate(ctx, method="chao2")
     assert r.observed_count == 5
     assert math.isclose(r.estimated_total, 5 + 9 / 2)  # 9.5
-    assert math.isclose(r.recall_lower_bound, 5 / 9.5)
+    assert math.isclose(r.recall_optimistic, 5 / 9.5)
+    assert r.incidence == {1: 3, 2: 1, 3: 1}           # histogram phơi ra để kiểm chứng
 
 
 def test_chao2_without_doubletons_uses_bias_corrected(est):
     ctx = _ctx_with_channel_counts([1, 1])  # S=2, f1=2, f2=0
     r = est.estimate(ctx, method="chao2")
     assert math.isclose(r.estimated_total, 2 + (2 * 1) / 2)  # 3
-    assert math.isclose(r.recall_lower_bound, 2 / 3)
+    assert math.isclose(r.recall_optimistic, 2 / 3)
 
 
 def test_recall_one_when_no_uniques(est):
     ctx = _ctx_with_channel_counts([2, 3, 2])  # f1=0 -> N_hat = S_obs
     r = est.estimate(ctx, method="chao2")
     assert r.estimated_total == 3
-    assert r.recall_lower_bound == 1.0
+    assert r.recall_optimistic == 1.0
+
+
+def test_exclude_channel_drops_that_incidence(est):
+    # 3 endpoint: mỗi cái thấy bởi 2 kênh; kênh thứ nhất (index0) bị loại.
+    ctx = _ctx_with_channel_counts([2, 2, 2])
+    first = _ALL_CHANNELS[0].value
+    r = est.estimate(ctx, method="chao2", exclude_channels={first})
+    # Mỗi endpoint còn đúng 1 kênh -> f1=3.
+    assert r.incidence == {1: 3} and r.observed_count == 3

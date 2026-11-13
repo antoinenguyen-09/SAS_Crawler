@@ -53,6 +53,6 @@ class SaturationController:
             return LoopDecision.CONTINUE
 
         recall = self.estimator.estimate(ctx)
-        if recall.recall_lower_bound >= self.recall_target:
+        if recall.recall_optimistic >= self.recall_target:
             return LoopDecision.STOP
         return LoopDecision.ADD_CHANNEL

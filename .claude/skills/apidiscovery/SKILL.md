@@ -8,23 +8,54 @@ description: Black-box API discovery agent — "/apidiscovery <url>" chạy TOÀ
 Mục tiêu: **phát hiện tối đa API** của `<url>`. BẠN (Claude) điều phối, gọi toolkit
 Python (toán) + script skill (I/O). Chạy VÒNG LẶP tới khi bão hoà, dùng MỌI kênh.
 
+## ⚠️ PRE-FLIGHT — bắt buộc TRƯỚC mọi bước
+1. **Uỷ quyền:** target có được phép kiểm thử không? Không chắc → **HỎI, DỪNG**.
+2. **Mutating?** Các bước GỌI/GHI (`request-synthesizer`, `seeding`, DELETE,
+   `guess --active`) **ĐỔI dữ liệu**. Chỉ chạy trên **sandbox (reset được)** hoặc target
+   được phép + có hạn chế. Nếu chỉ được phép đọc → bỏ qua các bước mutating, báo rõ.
+3. **Secret:** mật khẩu qua biến môi trường (`secret_env`); KHÔNG log token/secret.
+
+## Bản đồ KÊNH discovery (chọn đúng theo ngữ cảnh)
+| Kênh | Tìm được gì | Mutating? | Khi nào |
+|---|---|---|---|
+| `endpoint-harvester` static | endpoint có literal/nối-chuỗi trong JS | Không | luôn |
+| `endpoint-harvester` introspection | openapi/swagger (nếu app lộ) | Không | bonus (bài toán thật thường KHÔNG có) |
+| `ui-crawler` | XHR SPA thật đa-role + tên breadcrumb | Nhẹ (có thể submit form) | luôn (sau login) |
+| `endpoint-guessing` GET | version/namespace/ops/sibling ẩn | Không | mỗi vòng |
+| `endpoint-guessing --active` | **POST-only** (action/cron/webhooks/internal) | **CÓ (POST)** | chỉ sandbox/được phép |
+| `request-synthesizer` | gọi POST/PUT/PATCH (xác nhận + 2xx) | **CÓ** | khi được phép mutate |
+| `seeding` | mở khoá endpoint điều kiện (đổi state) | **CÓ** | khi có precond/409 |
+
 ## Cú pháp
-`/apidiscovery <base_url> [accounts.json]`
-- Không truyền accounts → tìm `accounts.json` rồi `accounts.example.json` ở repo root.
-  Có accounts → crawl ĐA-ROLE (tìm nhiều hơn hẳn). Không có → crawl ẩn danh + báo rõ
+`/apidiscovery <base_url>`
+- Account lưu THEO TARGET tại `runs/<slug>/accounts.json` (KHÔNG để ở repo root) —
+  nằm trong `runs/` đã gitignore nên username/secret không bao giờ lên git, và mỗi
+  target một file riêng (không lẫn account giữa các site).
+- Có accounts → crawl ĐA-ROLE (tìm nhiều hơn hẳn). Không có → crawl ẩn danh + báo rõ
   "sẽ bỏ lỡ phần sau đăng nhập".
 - **An toàn:** target phải được phép kiểm thử. Nếu không chắc → HỎI trước khi chạy.
 
-## 0. Chuẩn bị
+## 0. Chuẩn bị + lấy account theo target
+Account phải nằm trong folder target. Chạy lệnh setup (tự định vị
+`runs/<slug>/accounts.json`):
 ```bash
-RUN_DIR=$(python -m apidiscovery --url <BASE_URL> --accounts <accounts.json> | sed -n 's/^Run folder *: //p')
+OUT=$(python -m apidiscovery --url <BASE_URL>)   # không cần --accounts
+RUN_DIR=$(echo "$OUT" | sed -n 's/^Run folder *: //p')
 ```
-`RUN_DIR` = `runs/<slug>/<ngày_giờ>/`; mọi tool ghi vào đó. `recipe.json` cho login
-(mẫu `recipe.example.json`). Secret qua biến môi trường (`--secret-env`).
+**Nếu output có dòng `NEED_ACCOUNTS: <path>`** → chưa có account cho target này; tool
+đã tạo sẵn template ở `<path>`. DỪNG LẠI và **HỎI người dùng** điền account (role,
+username; mật khẩu đặt qua biến môi trường `secret_env`) vào đúng file đó, rồi chạy
+lại bước 0. ĐỪNG crawl ẩn danh nếu người dùng muốn đa-role — chờ họ thêm account.
+
+Khi đã có account → `RUN_DIR` = `runs/<slug>/<ngày_giờ>/`; mọi tool ghi vào đó.
+`recipe.json` cho login (mẫu `recipe.example.json`). Secret qua biến môi trường
+(`--secret-env`). (Truyền `--accounts <file>` chỉ khi cần dùng file ở nơi khác.)
 
 ## 1. app-analyzer — hiểu app (prior)
 Xem trang chủ + menu → tóm tắt app làm gì, đoán **entity** (User/Order/Document…) +
-state + action lifecycle. Ghi chú để lái các bước sau. (skill `app-analyzer`)
+state + action lifecycle. (skill `app-analyzer`) → **GHI `app_model.json`** bằng
+`python -m apidiscovery.record --run-dir "$RUN_DIR" --name app_model --json '…'`
+(mỗi sub-skill phán đoán đều xuất artifact riêng vào RUN_DIR để kiểm soát).
 
 ## 2. session — login mọi role
 Với mỗi account: `python .claude/skills/session/session.py ... --role R ...`.
@@ -58,6 +89,9 @@ python .claude/skills/request-synthesizer/synth.py --run-dir "$RUN_DIR" --base-u
   vào `bodies.json` → synth replay. Dùng khi đoán body kiểu GET vẫn 422.
 - (d) Còn 422/precond → phán đoán (`request-synthesizer` + `error-mining`): đọc lỗi (kể cả
   tiếng Việt), sinh body/seed state đúng, gọi lại bằng `seed_step.py`.
+- **Xuất artifact:** `error-mining` → `error_rules.json`, `seeding` → `seeding_plan.json`
+  (đều qua `apidiscovery.record`). Các file này nằm trong RUN_DIR để kiểm soát và được
+  `learn` (bước 10) gom vào `knowledge.json` → lần sau tự nạp.
 
 **An toàn (quan trọng):** gọi mutating SẼ đổi dữ liệu. Luôn `--protect` tài khoản actor
 (không thì có thể tự khoá chính mình). Trên sandbox (vd demo in-memory) restart là reset;
@@ -66,15 +100,25 @@ trên target thật phải có phép + hạn chế DELETE.
 ## 5. endpoint-guessing — bắt endpoint ẩn (không ai gọi / ngoài spec)
 skill `endpoint-guessing`: từ endpoint đã thấy suy convention → sinh ứng viên
 (sibling, sub-resource, lifecycle action, biến thể admin, export/bulk/audit, version
-`/v2` `/internal` `/cron` `/mobile`) → probe top-K có ngân sách (tránh WAF). Ứng viên
-non-404 → nạp lại → tái điều kiện.
+`/v2` `/internal` `/cron` `/mobile`). **CHẠY script tất định** (đừng bỏ qua):
+```bash
+python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url <URL> --role admin --budget 240
+```
+Sinh ứng viên đã-xếp-hạng (version/namespace/ops/sibling + wordlist global), probe GET
+có ngân sách. Hit (non-404) nạp vào endpoints (channel pattern_llm) → nạp lại → tái điều
+kiện. Tự ghi `guess_candidates.json` (hits/misses) → `learn` nhớ.
+- **(opt-in) `--active`** cho endpoint POST-only (action động, cron/webhooks/internal ẩn):
+  POST-probe dùng dấu hiệu 405=fake/non-405=real (không false-positive). **MUTATING** →
+  CHỈ trên sandbox/target được phép. Demo: black-box discovery 79%→88%.
 
 ## 6. authz-matrix + reporter — đo mỗi vòng
 ```bash
 python .claude/skills/authz-matrix/probe.py --run-dir "$RUN_DIR" --base-url <URL> --roles <r1,r2,r3>
 python .claude/skills/reporter/report.py   --run-dir "$RUN_DIR" --base-url <URL>
 ```
-Đọc `report.json`: endpoints, **recall Chao2**, ma trận.
+Đọc `report.json`: endpoints, **recall Chao2**, ma trận. Lưu ý recall là
+`recall_optimistic` = **CẬN TRÊN** (N_hat là tổng tối thiểu) — số thật thường THẤP hơn;
+xem thêm `recall_blackbox_no_introspection` (năng lực khi KHÔNG có openapi = bài toán thật).
 
 ## 7. VÒNG LẶP tới bão hoà (control-loop §3.3)
 Lặp **3→6**. Dừng khi **endpoint-mới/vòng ≈ 0** VÀ recall không tăng. Nếu recall thấp /
@@ -82,7 +126,8 @@ overlap kênh thấp (skill `coverage-reconciler`) → còn nhiều chưa thấy
 guess tiếp. Mỗi vòng ghi chú kênh nào còn ra endpoint để ưu tiên.
 
 ## 8. coverage-reconciler + (tuỳ chọn) chấm điểm
-- `coverage-reconciler`: nâng tin cậy endpoint ≥2 kênh; liệt kê shadow/zombie API.
+- `coverage-reconciler`: nâng tin cậy endpoint ≥2 kênh; liệt kê shadow/zombie API →
+  **GHI `coverage.json`** (`learn` đưa shadow/zombie + kênh năng suất thấp vào `lessons.md`).
 - Nếu có spec dev → skill `spec-normalizer` (HẬU KỲ) đối chiếu: đã tìm / tổng, endpoint bỏ sót.
 
 ## 9. Kết quả
@@ -99,10 +144,19 @@ cộng dồn**. Và viết `lessons.md` gợi ý cải thiện core cho NGƯỜI
 → Chạy `/apidiscovery` cùng target nhiều lần, nó **tự giỏi lên**. Đọc `lessons.md` để quyết
 định upgrade skill/core có kiểm soát.
 
-## Tự mở rộng theo target (nếu kênh generic yếu)
-Tool lỗi / kết quả nghèo (browser không lái sâu, ID lạ, login đặc thù) → sửa
-`runs/<slug>/target.json` (token_ls_key, nav_selectors, id_hints) hoặc viết
-`runs/<slug>/adapters/<tool>.py` (hook). KHÔNG sửa `apidiscovery/*` (core dùng chung).
+## Tự mở rộng theo target (nếu kênh generic yếu) — ESCAPE HATCH
+Khi tool generic lỗi/nghèo trên một site, ĐỪNG sửa core — mở rộng CÔ LẬP trong folder
+target. Dấu hiệu & cách xử lý:
+| Triệu chứng | Sửa ở đâu |
+|---|---|
+| Token lưu ở localStorage key lạ; nav/selector khác | `runs/<slug>/target.json` (`token_ls_key`, `nav_selectors`) |
+| ID dạng riêng (prefix lạ) → templatize/resolve sai | `target.json` (`id_hints`), vd `["doc-","usr-"]` |
+| Browser không lái sâu (SPA hash, wizard đặc thù) | `runs/<slug>/adapters/crawl.py` hook `drive(page, crumb)` |
+| Login đặc thù (CSRF/SSO/MFA) | `recipe.json` + (nếu cần) browser-login thủ công |
+| Phân loại lỗi theo ngôn ngữ/format riêng | `runs/<slug>/adapters/error.py` |
+
+**KHÔNG bao giờ sửa `apidiscovery/*` hay script skill lúc chạy** — cải tiến generic đi qua
+`lessons.md` (người duyệt). Adapter/target.json là per-target, gitignore, không nhiễm chéo.
 
 ## An toàn
 Target được phép; tránh edge phá huỷ (DELETE) trừ khi sandbox/được phép; 429/403 đồng

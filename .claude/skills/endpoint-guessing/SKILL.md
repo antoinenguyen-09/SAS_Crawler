@@ -7,9 +7,38 @@ description: Đoán endpoint điều kiện-hoá theo app (§9.1) — từ các 
 
 Thuần **phán đoán của BẠN** — hơn SecLists tĩnh vì suy từ chính app.
 
-## Việc cần làm
+## Chạy script tất định TRƯỚC (generic, đừng bỏ qua)
+```bash
+python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url <URL> --role admin --budget 240
+```
+Script sinh ứng viên ĐÃ XẾP HẠNG từ endpoint đã thấy (đổi version /v1 /v2, namespace
+/internal /admin /ops, ops-scoped hai tầng /ops/admin/* /ops/manager/*, ops /health
+/metrics /usage, sibling /export /schedules /usage…) + wordlist global. Probe GET có
+ngân sách. Hit (non-404) → endpoints.json (channel pattern_llm). CŨNG re-probe endpoint
+introspection-only để xác nhận BLACK-BOX (gắn pattern_llm nếu sống).
+Pass GET thu hồi ~12-15 endpoint ẩn GET (`/api/v1/*`, `/api/v2/*`, `/api/billing/usage`,
+`/api/ops/admin/live-metrics`…) mà không cần openapi.
+
+## ACTIVE method-probe — discover endpoint POST-only (MUTATING, opt-in)
+```bash
+python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url <URL> --role admin --active
+```
+GET không lộ endpoint POST-only (app trả 404 cho GET-on-POST). Dấu hiệu AN TOÀN duy nhất:
+**POST tới path fake → 405; POST tới path THẬT → 200/401/409/422 (≠405)** → phân biệt
+được, KHÔNG false-positive (405 tự loại). `--active` POST các ứng viên:
+- action động/lifecycle trên bản ghi thật: `/api/<res>/{id}/<approve|submit|issue|…>`
+- endpoint ẩn POST-only theo wordlist: `cron/*/run`, `webhooks/<provider>`, `internal/*`,
+  `auth/profile/2fa/*`, `auth/logout-everywhere`…
+Đã kiểm chứng demo: +16 endpoint (documents lifecycle, cron, webhooks, internal) →
+black-box discovery **79% → 88%**.
+**CẢNH BÁO:** POST GÂY SIDE-EFFECT (submit đổi state, cron chạy job). Nhiều cái bị chặn an
+toàn (webhook→401, action→409 precond) nhưng KHÔNG phải tất cả. CHỈ chạy trên **sandbox
+hoặc target ĐƯỢC PHÉP kiểm thử**; mặc định TẮT.
+
+## Rồi phán đoán thêm (việc của BẠN) — vượt script
 1. Nhìn tập endpoint đã quan sát (`endpoints.json`) + prior từ app-analyzer → suy
-   **convention** (số nhiều, lồng tài nguyên, kiểu action).
+   **convention** (số nhiều, lồng tài nguyên, kiểu action) mà script generic chưa phủ
+   (vd action nghiệp vụ đặc thù: `/cron/backup/run`, `/admin/diag/database`).
 2. Sinh **ứng viên xếp hạng** theo mẫu:
    - sibling: thấy `/users` → đoán `/roles`, `/teams`
    - sub-resource: `/users/{id}` → `/users/{id}/audit`, `/sessions`, `/permissions`
@@ -22,6 +51,24 @@ Thuần **phán đoán của BẠN** — hơn SecLists tĩnh vì suy từ chính
    ```
 4. Ứng viên xác nhận (2xx/401/403 thay vì 404) → nạp lại `endpoints.json` (channel pattern_llm)
    → **tái điều kiện**: dùng endpoint mới để đoán tiếp.
+
+## 0. NẠP lại từ lần trước (tiết kiệm ngân sách)
+Đọc `runs/<slug>/knowledge.json`:
+- `guess_hits` → probe LẠI trước (gần như chắc còn sống), đặt lên đầu.
+- `guess_misses` → **BỎ QUA** (đã 404 lần trước) để không phí ngân sách/đụng WAF.
+
+**Cross-target:** đọc thêm `knowledge/global.json.guess_wordlist` (endpoint đoán trúng ở
+NHIỀU web khác) → seed ưu tiên cho web MỚI chưa có lịch sử riêng. (xem skill `learn` §global)
+
+## 5. GHI artifact `guess_candidates.json` (kiểm soát + để `learn` gom)
+```bash
+python -m apidiscovery.record --run-dir "$RUN_DIR" --name guess_candidates --json '{
+  "hits":   [{"method":"GET","path":"/api/users/{id}/audit","status":403}],
+  "misses": [{"method":"GET","path":"/api/teams","status":404}]
+}'
+```
+`learn`: `hits` (non-404) → `knowledge.json.guess_hits`; `misses` (404) → `guess_misses`
+→ lần sau đoán **trúng hơn, ít phí hơn** (cộng dồn theo target).
 
 ## Nguyên tắc
 - Chạy CUỐI, budget-bounded. 404 = loại; non-404 = tồn tại.

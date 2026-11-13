@@ -36,15 +36,22 @@ class SaturationMetrics(BaseModel):
 
 
 class RecallEstimate(BaseModel):
-    """Ước lượng recall bằng mark-recapture / Chao (§8). CẬN DƯỚI thô.
+    """Ước lượng recall bằng mark-recapture / Chao (§8).
 
-    N_hat ≈ |A|·|B| / |A∩B|  ;  recall ≈ M / N_hat
-    Overlap thấp => còn nhiều chưa thấy => control-loop chạy tiếp / thêm kênh (§3.3).
+    N_hat = S_obs + f1²/(2 f2). Chao2 là ước lượng CẬN DƯỚI của tổng thật
+    (true_total ≥ N_hat), nên recall = S_obs / N_hat là CẬN TRÊN (LẠC QUAN) của
+    recall thật (true_recall ≤ recall_optimistic). Overlap thấp (f1 lớn, f2 nhỏ) =>
+    còn nhiều chưa thấy => control-loop chạy tiếp / thêm kênh (§3.3).
     """
 
-    observed_count: int = Field(description="M: số endpoint đã thấy")
-    estimated_total: float = Field(description="N_hat: tổng ước lượng")
-    recall_lower_bound: float
+    observed_count: int = Field(description="S_obs: số endpoint đã thấy")
+    estimated_total: float = Field(description="N_hat: tổng TỐI THIỂU (cận dưới) ước lượng")
+    recall_optimistic: float = Field(
+        description="S_obs/N_hat — CẬN TRÊN (lạc quan) của recall thật, vì N_hat là cận dưới"
+    )
+    incidence: dict[int, int] = Field(
+        default_factory=dict, description="f_k: số endpoint thấy bởi ĐÚNG k kênh (để kiểm chứng)"
+    )
     method: str = Field(default="chao2", description="chao1 | chao2 | mark_recapture")
     channel_overlap: dict[str, int] | None = Field(
         default=None, description="Giao giữa các cặp kênh để chẩn đoán độc lập kênh"

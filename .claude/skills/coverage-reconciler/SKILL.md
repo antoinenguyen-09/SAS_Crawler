@@ -16,5 +16,16 @@ description: Đối chiếu đa kênh — nâng độ tin cậy endpoint xác nh
    (phối với reporter: overlap thấp ⇒ thêm kênh).
 5. Nếu có spec dev (skill `spec-normalizer`, HẬU KỲ) → đối chiếu để liệt kê endpoint bỏ sót.
 
-## Xuất
-- Cập nhật tầng tin cậy; danh sách shadow/zombie → đưa vào report (reporter).
+## Xuất — GHI artifact `coverage.json` (kiểm soát + để `learn` gom)
+```bash
+python -m apidiscovery.record --run-dir "$RUN_DIR" --name coverage --json '{
+  "channel_counts": {"static_js": 40, "ui_crawl": 36, "pattern_llm": 5},
+  "multi_channel":  28,
+  "shadow":  ["GET /api/internal/metrics"],
+  "zombie":  ["POST /api/v2/export"],
+  "low_yield_channels": ["pattern_llm"]
+}'
+```
+Danh sách shadow/zombie cũng đưa vào report (reporter). `learn` đọc `coverage.json`
+để ghi **shadow/zombie + kênh năng suất thấp** vào `lessons.md` (gợi ý phân bổ ngân sách
+cho người duyệt) — phần này KHÔNG tự áp dụng vào core.

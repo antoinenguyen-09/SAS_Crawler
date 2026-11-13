@@ -18,7 +18,10 @@ thêm field thiếu (nêu trong lỗi) rồi gửi lại. In: 2xx / denied / pre
 1. **Resolve biến path**: endpoint `/documents/{id}` → lấy `id` thật từ `GET /documents`
    (hoặc từ bản ghi vừa seed). Không bịa id ngẫu nhiên.
 2. **Điền body hợp lệ**: đọc lỗi `422/validation` để biết field bắt buộc; điền giá trị đạt
-   validation (phán đoán theo tên field + context app).
+   validation (phán đoán theo tên field + context app). Với web MỚI chưa có lịch sử,
+   tham khảo `knowledge/global.json.body_vocab` (tên field body hay gặp ở nhiều web) để
+   đoán nhanh field khi lỗi 422 báo thiếu — nhưng ĐỪNG nhồi field lạ vào API strict
+   (FastAPI/pydantic từ chối field thừa → 422); chỉ thêm field mà lỗi yêu cầu.
 3. **Chọn lớp param (param_class)** để không nổ tổ hợp: `owned_object` vs `other_object`
    (cho BOLA), bật/tắt `?include=deleted`. Dùng covering arrays t-wise nếu nhiều param.
 4. **Gửi** bằng seed_step:

@@ -1,0 +1,35 @@
+"""Test sinh ứng viên của endpoint-guessing (phần tất định, generic)."""
+import importlib.util
+import pathlib
+
+_spec = importlib.util.spec_from_file_location(
+    "guessmod",
+    pathlib.Path(__file__).resolve().parents[1] / ".claude/skills/endpoint-guessing/guess.py")
+guess = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(guess)
+
+
+def test_candidates_version_and_namespace():
+    observed = {("GET", "/api/projects"), ("GET", "/api/users/{id}")}
+    c = guess.candidates(observed)
+    assert "/api/v2/projects" in c          # version swap
+    assert "/api/internal/projects" in c    # namespace
+    assert "/api/metrics" in c              # ops word dưới /api
+    assert "/api/internal/health-check" in c
+
+
+def test_candidates_excludes_known_and_uses_roots_only():
+    observed = {("GET", "/api/projects")}
+    c = guess.candidates(observed)
+    assert "/api/projects" not in c          # đã biết -> loại
+    assert "/api/projects/export" in c       # sibling
+
+
+def test_candidates_merges_global_wordlist():
+    observed = {("GET", "/api/x")}
+    c = guess.candidates(observed, ["GET /api/health", "/api/audit"])
+    assert "/api/health" in c and "/api/audit" in c
+
+
+def test_roots_skips_id_segments():
+    assert guess._roots({("GET", "/api/{id}/x"), ("GET", "/api/orders")}) == {"orders"}

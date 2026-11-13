@@ -36,14 +36,51 @@ Tool in `next_links` (URL bước kế **chỉ có ở runtime** — đây là s
 `analyst POST /documents` → `submit` → `manager review` → `admin approve` → `admin issue`
 (lấy `_links.download` có token) → `analyst GET download` (giờ 200) → `accept`.
 
+## 3b. Mẫu "list RỖNG -> tạo qua flow cha" (mở khoá action trên record phái sinh)
+Rất hay gặp: `POST /api/X/{id}/action` trả **404** VÀ `GET /api/X` **rỗng** → resource X
+KHÔNG tạo trực tiếp mà là **phái sinh** từ một flow khác. Không có record X nào -> không
+resolve được `{id}` -> mọi action 404 (vô hình với mọi crawler).
+Cách làm (generic):
+1. Tìm flow tạo ra X: thường là một chuỗi ở resource CHA có `submit/publish/finalize`.
+2. Drive chuỗi đó bằng `seed_step.py` (đa bước), rồi **GET lại** `/api/X` để lấy id mới.
+3. Giờ `POST /api/X/{id}/action` resolve được -> probe lại.
+
+Ví dụ THẬT (demo, đã kiểm chứng) — approvals sinh từ workflow:
+```
+POST /api/workflows/requests            -> {id: req-N}         (tạo request, draft)
+POST /api/workflows/requests/{req}/submit  -> tạo 1 Approval    (apr-M xuất hiện)
+GET  /api/approvals                      -> [apr-M]             (giờ mới có id)
+POST /api/approvals/{apr}/approve        -> 200  (trước đó 404 vì chưa có approval nào)
+```
+(Lưu ý: `request-synthesizer` tự nạp id vừa POST tạo vào pool — G1 — nên bước submit
+resolve được ngay; nhưng id Approval phái sinh cần GET lại như trên.)
+
 ## 4. Vòng khuếch đại discovery (⭐)
 Sau khi tới state đích, các endpoint trước đó **khoá** (409/404) giờ **gọi được** →
 probe chúng → chúng vào ObservationTable. Đây là lý do data-seeder là *bộ khuếch đại*:
 không seed thì các endpoint này vô hình với mọi crawler.
 
+## 4b. GHI artifact `seeding_plan.json` (để kiểm soát + để `learn` gom)
+Đầu bước nạp lại `knowledge.json.seed_paths` (đường seed đã mở khoá được lần trước →
+chạy lại ngay, khỏi dò STG). Kết thúc, PERSIST đường seed + kết quả:
+```bash
+python -m apidiscovery.record --run-dir "$RUN_DIR" --name seeding_plan --json '{
+  "paths": [
+    {"entity":"Document","unlocked": true,
+     "steps":[{"role":"analyst","method":"POST","path":"/api/documents"},
+              {"role":"manager","method":"POST","path":"/api/documents/{id}/approve"},
+              {"role":"admin","method":"POST","path":"/api/documents/{id}/issue"}],
+     "unlocked_endpoints":["GET /api/documents/{id}/download"]}
+  ],
+  "gaps":[{"entity":"Invoice","reason":"edge external (webhook thanh toán)"}]
+}'
+```
+Chỉ path có `unlocked:true` mới được `learn` giữ vào `knowledge.json.seed_paths` (đường
+THỰC SỰ mở khoá được) → lần sau tái dùng, không phải học STG lại từ đầu.
+
 ## 5. Tự sửa khi lệch site
 Transition trả lỗi lạ / `_links` khác dự đoán → chẩn đoán, cập nhật STG, hoặc nếu
-cần logic riêng site thì viết `runs/<slug>/adapters/seeding.py` (xem skill `api-discovery` §8).
+cần logic riêng site thì viết `runs/<slug>/adapters/seeding.py` (xem skill `apidiscovery` §8).
 
 ## Lưu ý Git Bash (Windows)
 Git Bash tự chuyển arg bắt đầu bằng `/` (vd `--path /api/...`) thành đường dẫn Windows →

@@ -42,7 +42,7 @@ def test_run_manifest_redacts_secrets():
     assert "admin123" not in blob and "analyst123" not in blob
     assert man["base_url"] == "http://x"
     assert {a["role"] for a in man["accounts"]} == {"admin", "manager", "analyst"}
-    assert man["status"].startswith("setup_only")
+    assert man["status"].startswith("ready")
 
 
 def test_build_config_requires_username():

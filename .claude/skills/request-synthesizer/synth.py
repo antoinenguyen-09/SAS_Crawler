@@ -23,6 +23,7 @@ import json
 import re
 from urllib.parse import urljoin, urlsplit
 
+from apidiscovery import bodysynth, idpool
 from apidiscovery.httpkit import auth_header, classify
 from apidiscovery.models.observation import ObservationRow
 from apidiscovery.runstore import RunStore
@@ -33,9 +34,11 @@ _LIST_EPS = ["/api/projects", "/api/tasks", "/api/documents", "/api/users",
              "/api/workflows/requests", "/api/files", "/api/reports", "/api/team"]
 _MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 _SKIP = re.compile(r"/api/auth/(login|logout|register|refresh|verify)", re.I)
-# Field do server quản lý — bỏ khi echo lại object cho PUT/POST.
-_SERVER_FIELDS = {"id", "created_at", "updated_at", "last_login", "password",
-                  "token", "_links", "owner_id"}
+# Body-synthesis thuần ở apidiscovery.bodysynth (có test); alias ngắn cho dễ đọc.
+_clean = bodysynth.clean
+_kitchen = bodysynth.kitchen
+_default_value = bodysynth.default_value
+_apply_error_hints = bodysynth.apply_error_hints
 
 
 def _get_json(c, base, path, H):
@@ -45,17 +48,16 @@ def _get_json(c, base, path, H):
         return None
 
 
-def _collect_ids(c, base, H):
-    pool = {}
-    for ep in _LIST_EPS:
-        res = ep.rsplit("/", 1)[-1]
-        d = _get_json(c, base, ep, H)
-        if not d:
-            continue
-        items = d.get("items") or d.get("data") or (d if isinstance(d, list) else [])
-        ids = [it["id"] for it in items if isinstance(it, dict) and "id" in it]
-        if ids:
-            pool[res] = ids
+def _collect_ids(c, base, H, templates=()):
+    """Gom id thật: list phẳng + list LỒNG (/api/<cha>/{id}/<con>) suy từ endpoint đã thấy.
+
+    Nếu không truyền templates -> chỉ flat (tương thích cũ).
+    """
+    get = lambda path: _get_json(c, base, path, H)
+    pool = idpool.collect_flat(get, _LIST_EPS)
+    if templates:
+        idpool.harvest_nested(get, pool, idpool.nested_templates(templates))
+        idpool.harvest_collections(get, templates, pool)   # /reports/templates, /workflows/types…
     return pool
 
 
@@ -73,50 +75,6 @@ def _fill_path(path, pool, protected=()):
                 return None   # chỉ còn actor -> KHÔNG đụng
             segs[i] = str(safe[0])
     return "/".join(segs)
-
-
-def _clean(obj):
-    """Giữ field có thể gửi lại (bỏ server-managed, bỏ dict/list dài)."""
-    out = {}
-    for k, v in obj.items():
-        if k in _SERVER_FIELDS or isinstance(v, dict):
-            continue
-        if isinstance(v, list) and len(v) > 5:
-            continue
-        out[k] = v
-    return out
-
-
-def _kitchen(pool):
-    b = {"title": "synth", "name": "synth", "type": "contract", "status": "active",
-         "text": "synth note", "note": "synth", "body": "synth", "description": "synth",
-         "action": "mark_reviewed", "email": "synth@demo.local", "amount": 100}
-    u = pool.get("users") or []
-    if u:
-        b.update(to_user=u[0], delegate_to=u[0], assignee=u[0])
-    return b
-
-
-def _default_value(f, pool):
-    f = f.lower()
-    u = pool.get("users") or []
-    if f in ("enabled", "enable", "active", "is_active", "maintenance"):
-        return True
-    if "email" in f:
-        return "synth@demo.local"
-    if f in ("ids", "task_ids", "user_ids", "members"):
-        return u[:1]
-    if "user" in f or f in ("assignee", "owner", "delegate_to", "to_user"):
-        return u[0] if u else "u"
-    if f == "action":
-        return "approve"
-    if f == "status":
-        return "active"
-    if f == "role":
-        return "manager"
-    if f in ("amount", "progress", "qty", "size", "limit"):
-        return 10
-    return "synth"
 
 
 def _sample_obj(c, base, H, method, tmpl, url, pool):
@@ -227,9 +185,11 @@ def run_synth(run_dir, base, role, protect_emails=()):
     solved = {}                                     # body cho 2xx lần này -> học tiếp
 
     targets = {}
+    all_templates = set()
     for e in store.load_endpoints():
+        t = norm.templatize(e)
+        all_templates.add((e.method.value, t.path_template))
         if e.method.value in _MUTATING:
-            t = norm.templatize(e)
             targets.setdefault((e.method.value, t.path_template), True)
 
     table = store.load_table()
@@ -238,18 +198,22 @@ def run_synth(run_dir, base, role, protect_emails=()):
              "via_get_infer": 0, "denied": 0, "precond": 0, "still422": 0,
              "unresolved": 0}
     with httpx.Client(timeout=12, follow_redirects=False) as c:
-        pool = _collect_ids(c, base, H)
+        pool = _collect_ids(c, base, H, all_templates)
         protected = _protected_ids(c, base, H, set(protect_emails))
-        for (m, tmpl) in sorted(targets):
+        # DELETE chạy CUỐI: xoá container (vd /projects/{id}) giữa chừng sẽ orphan tài
+        # nguyên con -> các call /tasks/{id}/* sau đó 404 (hỏng id-pool). Non-destructive
+        # trước, destructive sau.
+        def _attempt(m, tmpl, pool, retry_mode=False):
             if _SKIP.search(tmpl):
-                continue
+                return None
             # KHÔNG xoá tài khoản (actor nằm trong /users) — quá phá huỷ.
             if m == "DELETE" and "/users/{id}" in tmpl:
-                continue
+                return None
             concrete = _fill_path(tmpl, pool, protected)
             if concrete is None and "{id}" in tmpl:
-                stats["unresolved"] += 1
-                continue
+                if not retry_mode:
+                    stats["unresolved"] += 1
+                return None
             url = urljoin(base + "/", concrete.lstrip("/"))
             stats["tried"] += 1
 
@@ -270,7 +234,7 @@ def run_synth(run_dir, base, role, protect_emails=()):
             try:
                 r = c.request(m, url, json=body, headers=H)
             except Exception:
-                continue
+                return None
             if r.status_code == 422 and m in ("POST", "PUT", "PATCH"):   # (3) sửa 422
                 try:
                     detail = str(r.json())
@@ -279,11 +243,14 @@ def run_synth(run_dir, base, role, protect_emails=()):
                 extra = [a or b for a, b in re.findall(r"'([a-z_]+)'|\"([a-z_]+)\"", detail)]
                 nb = dict(_kitchen(pool), **(body or {}))
                 for f in extra:
-                    nb.setdefault(f, "synth")
+                    nb.setdefault(f, _default_value(f, pool))   # dict-field -> {}, v.v.
+                _apply_error_hints(detail, nb)                  # enum: lấy giá trị hợp lệ từ lỗi
                 try:
                     r = c.request(m, url, json=nb, headers=H)
                 except Exception:
                     pass
+            if retry_mode:
+                via = "reseed"
             table.add(ObservationRow(endpoint_template_key=[host, m, tmpl],
                                      actor_role=role, outcome=classify(r.status_code),
                                      status_code=r.status_code))
@@ -293,12 +260,41 @@ def run_synth(run_dir, base, role, protect_emails=()):
                 stats["via_%s" % via] = stats.get("via_%s" % via, 0) + 1
                 if m in ("POST", "PUT", "PATCH") and isinstance(body, dict):
                     solved[ckey] = body           # HỌC body thắng cho lần sau
+                # G1: POST tạo tài nguyên -> NẠP id mới vào pool để action sau dùng được
+                # (create->act). Mở khoá chuỗi như workflows/requests -> submit.
+                if m == "POST":
+                    try:
+                        rb = r.json()
+                    except Exception:
+                        rb = None
+                    rb = rb.get("data") if isinstance(rb, dict) and isinstance(rb.get("data"), dict) else rb
+                    nid = rb.get("id") if isinstance(rb, dict) else None
+                    segs = [s for s in tmpl.split("/") if s and s != "{id}"]
+                    if nid and segs:
+                        cur = pool.setdefault(segs[-1], [])
+                        if str(nid) not in cur:
+                            cur.insert(0, str(nid))    # ưu tiên record TA vừa tạo (sở hữu)
             elif r.status_code in (401, 403):
                 stats["denied"] += 1
             elif r.status_code in (409, 412, 428):
                 stats["precond"] += 1
             elif r.status_code == 422:
                 stats["still422"] += 1
+            return r.status_code
+
+        # PASS 1 — non-destructive truoc, DELETE sau (tranh orphan id-pool).
+        retry = []
+        for (m, tmpl) in sorted(targets, key=lambda mt: (mt[0] == "DELETE", mt[0], mt[1])):
+            sc = _attempt(m, tmpl, pool)
+            if sc == 404 and "{id}" in tmpl:
+                retry.append((m, tmpl))   # 404 co the do entity RONG -> thu lai sau khi seed
+        # PASS 2 — RE-SEED: pass 1 da tao ban ghi (workflow submit -> approval,
+        # reports/generate -> report). Thu lai id-pool roi goi lai endpoint 404-thieu-id.
+        if retry:
+            pool2 = _collect_ids(c, base, H, all_templates)
+            stats["reseed_retry"] = len(retry)
+            for (m, tmpl) in sorted(retry, key=lambda mt: (mt[0] == "DELETE",)):
+                _attempt(m, tmpl, pool2, retry_mode=True)
     store.save_table(table)
     # Output riêng của skill (để kiểm soát) + body đã học (cho learn.py gom vào target).
     (pathlib.Path(run_dir) / "synth_output.json").write_text(

@@ -20,12 +20,18 @@ from apidiscovery.types import RunContext
 
 
 class RecallEstimator:
-    def estimate(self, ctx: RunContext, method: str = "chao2") -> RecallEstimate:
-        """Input: ctx (tập endpoint + kênh phát hiện mỗi endpoint). Output: RecallEstimate."""
+    def estimate(self, ctx: RunContext, method: str = "chao2",
+                 exclude_channels=()) -> RecallEstimate:
+        """Input: ctx (tập endpoint + kênh phát hiện mỗi endpoint). Output: RecallEstimate.
+
+        exclude_channels: bỏ các kênh này khi đếm incidence (vd 'introspection' để đo
+        năng lực BLACK-BOX thật — openapi không có ở bài toán thật). Endpoint chỉ còn 0
+        kênh sau khi loại sẽ không tính.
+        """
         if method != "chao2":
             raise ValueError(f"Chỉ hỗ trợ method='chao2' ở bản này, nhận '{method}'")
 
-        counts = self._incidence_counts(ctx)
+        counts = self._incidence_counts(ctx, exclude_channels)
         s_obs = sum(counts.values())
         f1 = counts.get(1, 0)
         f2 = counts.get(2, 0)
@@ -41,18 +47,21 @@ class RecallEstimator:
         return RecallEstimate(
             observed_count=s_obs,
             estimated_total=n_hat,
-            recall_lower_bound=recall,
+            recall_optimistic=recall,
+            incidence=counts,
             method="chao2",
         )
 
-    def _incidence_counts(self, ctx: RunContext) -> dict[int, int]:
+    def _incidence_counts(self, ctx: RunContext, exclude_channels=()) -> dict[int, int]:
         """f_k = số endpoint được đúng k kênh phát hiện (đầu vào cho Chao).
 
-        Chỉ tính endpoint có ≥1 kênh phát hiện (k=0 không vào incidence).
+        Chỉ tính endpoint có ≥1 kênh phát hiện (k=0 không vào incidence). Có thể loại
+        một số kênh (exclude_channels, so theo .value) trước khi đếm.
         """
+        excl = set(exclude_channels)
         counter: Counter[int] = Counter()
         for endpoint in ctx.endpoints.values():
-            k = len(endpoint.channels)
+            k = sum(1 for c in endpoint.channels if getattr(c, "value", c) not in excl)
             if k >= 1:
                 counter[k] += 1
         return dict(counter)

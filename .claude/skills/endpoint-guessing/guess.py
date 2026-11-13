@@ -1,0 +1,302 @@
+"""guess — sinh ứng viên endpoint ẩn + probe (kênh pattern_llm). GENERIC, chạy được.
+
+Trước đây endpoint-guessing chỉ là .md (phán đoán) nên hay bị BỎ QUA. Script này làm
+phần tất định: từ endpoint ĐÃ THẤY suy biến thể (namespace/version/ops/sibling) + nạp
+`knowledge/global.json.guess_wordlist` (học cross-target) -> probe top-K có ngân sách.
+
+AN TOÀN: CHỈ probe GET (không phá huỷ). Endpoint POST-only vẫn lộ qua 405 (≠404) nên
+vẫn phát hiện được mà không chạy side-effect. 404 = không tồn tại; khác = tồn tại.
+
+Output: guess_output.json (kiểm soát) + guess_candidates.json (cho learn/global) +
+nạp hit vào endpoints.json (channel pattern_llm) để probe/report tính.
+"""
+import sys
+import pathlib
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+
+import argparse
+import json
+from urllib.parse import urljoin, urlsplit
+
+from apidiscovery import globalkb, idpool, probing
+from apidiscovery.httpkit import auth_header
+from apidiscovery.models.endpoint import Channel, Endpoint, Method
+from apidiscovery.runstore import RunStore
+from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
+
+# Action/sub-resource hay gặp trên MỘT bản ghi: /api/<res>/{id}/<action>.
+_DETAIL_ACTIONS = ["", "audit", "history", "comments", "download", "export", "status",
+                   "members", "approve", "reject", "submit", "issue", "accept", "revise",
+                   "review", "assign", "archive", "clone", "data", "velocity", "watch",
+                   "read", "pdf", "stats", "attachments", "delegate", "time-entries"]
+
+# --- Active method-probe (MUTATING, opt-in) ---------------------------------
+# Lifecycle/action POST hay gặp trên 1 bản ghi -> /api/<res>/{id}/<action> (POST).
+_POST_ACTIONS = ["approve", "reject", "submit", "issue", "accept", "revise", "review",
+                 "assign", "archive", "clone", "cancel", "comment", "delegate", "publish",
+                 "close", "reopen", "restore", "transition", "watch", "unwatch", "retry",
+                 "impersonate", "reset", "revoke-all", "share", "duplicate"]
+# Endpoint ẩn POST-only (0 reference frontend) — wordlist job/provider/subsys hay gặp.
+_HIDDEN_POST = {
+    "/api/cron": ["backup/run", "digest/run", "cleanup/run", "sync/run", "reindex/run",
+                  "report/run", "purge/run", "rollup/run"],
+    "/api/webhooks": ["payment", "esign", "stripe", "github", "slack", "twilio",
+                      "sendgrid", "mailgun", "inbound", "events"],
+    "/api/internal": ["cache/flush", "debug/echo", "config/reload", "reindex",
+                      "tasks/run", "jobs/run"],
+    # Endpoint tài khoản/bảo mật phổ biến ở MỌI web app (POST).
+    "/api/auth": ["logout", "logout-everywhere", "refresh", "register", "verify-2fa",
+                  "forgot-password", "reset-password"],
+    "/api/auth/profile": ["2fa/enable", "2fa/disable", "change-password"],
+}
+
+# Namespace/version hay gặp (generic, không riêng site nào).
+_NS = ["internal", "admin", "ops", "mobile", "cron", "tools", "debug", "webhooks",
+       "v1", "v2", "v3"]
+# Endpoint vận hành/chẩn đoán hay gặp (vocab chung của web API).
+_OPS = ["health", "health-check", "healthz", "status", "metrics", "live-metrics",
+        "ping", "version", "info", "config", "config/dump", "config/snapshot",
+        "stats", "diagnostics", "settings", "whoami", "me", "usage", "snapshot",
+        "cache/flush", "debug/echo", "dump"]
+# Sub-resource/biến thể hay gặp quanh một resource.
+_SIBLINGS = ["export", "bulk", "audit", "archive", "import", "search", "schedules",
+             "subscription", "summary", "usage", "snapshot", "metrics"]
+
+
+def _roots(observed):
+    """Tên resource gốc: /api/<root>/... (bỏ segment là biến {id})."""
+    roots = set()
+    for _m, p in observed:
+        segs = [s for s in p.split("/") if s]
+        if len(segs) >= 2 and segs[0] == "api" and "{" not in segs[1]:
+            roots.add(segs[1])
+    return roots
+
+
+def candidates(observed, extra_wordlist=(), exclude=None):
+    """Danh sách path ứng viên (GENERIC) ĐÃ XẾP HẠNG theo khả năng trúng.
+
+    Thứ tự ưu tiên để tiêu ngân sách đúng chỗ (ứng viên chắc ăn trước, tổ hợp rộng sau):
+      P1 wordlist học cross-target  P2 đổi version root  P3 ops/diag ở base giá trị cao
+      P4 sibling của root           P5 tổ hợp namespace × root (rộng, giá trị thấp)
+    exclude: tập path KHÔNG probe (mặc định = mọi path đã thấy). Truyền tập hẹp hơn
+    (chỉ path đã xác nhận BLACK-BOX) để probe lại endpoint introspection-only.
+    """
+    roots = sorted(_roots(observed))
+    known = exclude if exclude is not None else {p for _m, p in observed}
+    ranked, seen = [], set()
+
+    def add(p):
+        if p and p not in known and p not in seen:
+            seen.add(p)
+            ranked.append(p)
+
+    # P1 — wordlist cross-target (đã trúng ở web khác).
+    for w in extra_wordlist:
+        p = w.split(" ", 1)[-1] if " " in w else w
+        if p.startswith("/"):
+            add(p)
+    # P2 — đổi version của mỗi resource gốc: /api/v2/users, /api/v1/projects...
+    for ver in ("v1", "v2", "v3"):
+        for res in roots:
+            add("/api/%s/%s" % (ver, res))
+    # P3 — ops/diag dưới các base giá trị cao.
+    for base in ("/api", "/api/internal", "/api/admin", "/api/ops", "/api/tools"):
+        for op in _OPS:
+            add("%s/%s" % (base, op))
+    # P3b — ops có PHÂN QUYỀN hai tầng: /api/ops/admin/metrics, /api/ops/manager/workload...
+    for scope in ("admin", "manager"):
+        for op in ("metrics", "live-metrics", "config", "config/snapshot", "snapshot",
+                   "workload", "queue-metrics", "stats", "settings"):
+            add("/api/ops/%s/%s" % (scope, op))
+            add("/api/internal/%s/%s" % (scope, op))
+    # P4 — sibling quanh resource gốc: /api/reports/schedules, /api/billing/usage...
+    for res in roots:
+        for sib in _SIBLINGS:
+            add("/api/%s/%s" % (res, sib))
+    # P5 — tổ hợp namespace × root còn lại (rộng, để cuối).
+    for ns in _NS:
+        for res in roots:
+            add("/api/%s/%s" % (ns, res))
+    return ranked
+
+
+def _global_wordlist():
+    try:
+        return globalkb.load_global().get("guess_wordlist", []) or []
+    except Exception:
+        return []
+
+
+def run_guess(run_dir, base_url, role, budget=240, active=False):
+    import httpx
+
+    store = RunStore(run_dir)
+    sess = store.load_session(role)
+    if not sess:
+        raise SystemExit("Chưa có session role %s — login trước." % role)
+    H = auth_header(sess)
+    host = urlsplit(base_url).netloc
+    norm = EndpointNormalizer()
+
+    # Key theo (method, url) để KHÔNG nuốt endpoint khác method cùng URL khi lưu lại.
+    existing = {(e.method.value, e.url): e for e in store.load_endpoints()}
+    observed = {(e.method.value, norm.templatize(e).path_template) for e in existing.values()}
+    # Chỉ LOẠI khỏi ứng viên những path đã xác nhận bằng kênh BLACK-BOX (static/ui/guess).
+    # Endpoint introspection-only VẪN probe lại -> nếu sống thì gắn pattern_llm (black-box
+    # xác nhận được mà không cần openapi).
+    known_bb = {norm.templatize(e).path_template for e in existing.values()
+                if set(e.channels) - {Channel.INTROSPECTION}}
+    cands = candidates(observed, _global_wordlist(), exclude=known_bb)
+
+    hits, misses = [], []
+    added = [0]
+    backoff = [0]
+
+    def _record(record_path, template_path, sc, method="GET"):
+        """Ghi hit: lưu endpoint theo TEMPLATE (có {id}) + ĐÚNG method để probe sau dùng."""
+        note = "guess:%s:%d" % (method, sc)
+        hits.append({"method": method, "path": record_path, "status": sc})
+        url = urljoin(base_url.rstrip("/") + "/", template_path.lstrip("/"))
+        try:
+            mm = Method(method)
+        except ValueError:
+            mm = Method.GET
+        k = (method, url)
+        if k not in existing:
+            existing[k] = Endpoint(method=mm, url=url,
+                                   channels={Channel.PATTERN_LLM}, source_note=note)
+            added[0] += 1
+        else:
+            existing[k].channels.add(Channel.PATTERN_LLM)
+
+    with httpx.Client(timeout=10, follow_redirects=False) as c:
+        def _probe(concrete):
+            """GET -> status; None nếu lỗi/429-stop. 404=miss, khác=tồn tại."""
+            try:
+                r = c.get(urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")), headers=H)
+            except Exception:
+                return None
+            if r.status_code == 429:
+                backoff[0] += 1
+                return None
+            return r.status_code
+
+        # (1) Ứng viên mức collection (đã xếp hạng).
+        for path in cands[:budget]:
+            if backoff[0] >= 3:
+                break
+            v = probing.get_probe_verdict(sc := _probe(path))
+            if v == "absent":
+                misses.append({"method": "GET", "path": path, "status": 404})
+            elif v == "exists":
+                _record(path, path, sc)
+
+        # (2) Detail/action trên BẢN GHI THẬT: /api/<res>/{id}/<action> (id lấy từ pool).
+        #     Probe bằng id thật nhưng LƯU theo template -> discover được documents/{id}/
+        #     approve, reports/{id}/download… mà không cần literal trong JS.
+        def getj(p):
+            try:
+                return c.get(urljoin(base_url.rstrip("/") + "/", p.lstrip("/")),
+                             headers=H).json()
+            except Exception:
+                return None
+        roots = sorted(_roots(observed))
+        pool = idpool.collect_flat(getj, ["/api/%s" % r for r in roots])
+        idpool.harvest_nested(getj, pool, idpool.nested_templates(observed))
+        known = known_bb       # probe lại cả detail introspection-only để xác nhận black-box
+        detail_tried = 0
+        for res, ids in pool.items():
+            if backoff[0] >= 3 or detail_tried >= 180 or not ids:
+                continue
+            rid = str(ids[0])
+            for action in _DETAIL_ACTIONS:
+                suffix = ("/" + action) if action else ""
+                template = "/api/%s/{id}%s" % (res, suffix)
+                if template in known:
+                    continue
+                detail_tried += 1
+                v = probing.get_probe_verdict(sc := _probe("/api/%s/%s%s" % (res, rid, suffix)))
+                if v == "absent":
+                    misses.append({"method": "GET", "path": template, "status": 404})
+                elif v == "exists":
+                    _record(template, template, sc)
+
+        # (3) ACTIVE METHOD-PROBE (MUTATING, opt-in) — dùng dấu hiệu 405=fake / non-405=real
+        #     để discover endpoint POST-only (action động, cron/webhooks/internal ẩn) mà
+        #     GET không lộ. CẢNH BÁO: POST có thể gây side-effect (submit, cron chạy job).
+        if active:
+            def _post_probe(concrete):
+                try:
+                    r = c.post(urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")),
+                               headers=H, json={})
+                except Exception:
+                    return None
+                if r.status_code == 429:
+                    backoff[0] += 1
+                    return None
+                return r.status_code
+            # (3a) action POST trên bản ghi thật: /api/<res>/{id}/<action>.
+            for res, ids in pool.items():
+                if backoff[0] >= 3 or not ids:
+                    continue
+                rid = str(ids[0])
+                for action in _POST_ACTIONS:
+                    template = "/api/%s/{id}/%s" % (res, action)
+                    if ("POST", urljoin(base_url.rstrip("/") + "/", template.lstrip("/"))) in existing:
+                        continue
+                    sc = _post_probe("/api/%s/%s/%s" % (res, rid, action))
+                    if probing.post_probe_verdict(sc) != "real":
+                        continue                      # 405/404 = không có route POST này
+                    _record(template, template, sc, method="POST")   # real!
+            # (3b) endpoint ẩn POST-only theo wordlist (405=fake tự loại -> không false-positive).
+            for base_p, words in _HIDDEN_POST.items():
+                for w in words:
+                    if backoff[0] >= 3:
+                        break
+                    path = "%s/%s" % (base_p, w)
+                    if probing.post_probe_verdict(sc := _post_probe(path)) != "real":
+                        continue
+                    _record(path, path, sc, method="POST")
+
+    added = added[0]
+    store.save_endpoints(list(existing.values()))
+    rd = pathlib.Path(run_dir)
+    (rd / "guess_output.json").write_text(json.dumps(
+        {"tried": min(len(cands), budget), "candidates_total": len(cands),
+         "hits": len(hits), "misses": len(misses), "added_endpoints": added,
+         "hit_samples": hits[:40]}, ensure_ascii=False, indent=2), encoding="utf-8")
+    (rd / "guess_candidates.json").write_text(json.dumps(
+        {"hits": hits, "misses": misses}, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {"tried": min(len(cands), budget), "hits": len(hits),
+            "misses": len(misses), "added": added}
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="guess")
+    p.add_argument("--run-dir", required=True)
+    p.add_argument("--base-url", required=True)
+    p.add_argument("--role", default="admin")
+    p.add_argument("--budget", type=int, default=240)
+    p.add_argument("--active", action="store_true",
+                   help="ACTIVE method-probe: POST ứng viên để discover endpoint POST-only "
+                        "(action động, cron/webhooks/internal ẩn). MUTATING — chỉ dùng trên "
+                        "sandbox/target ĐƯỢC PHÉP (có thể chạy job, đổi state).")
+    a = p.parse_args(argv)
+    if a.active:
+        print("[CẢNH BÁO] --active: sẽ POST để dò endpoint POST-only -> CÓ THỂ gây side-effect "
+              "(submit/approve/cron). Chỉ chạy trên sandbox hoặc target được phép.")
+    s = run_guess(a.run_dir, a.base_url, a.role, a.budget, active=a.active)
+    print("guess: thử %d ứng viên -> %d hit (tồn tại), %d miss (404), +%d endpoint mới "
+          "-> guess_output.json + guess_candidates.json"
+          % (s["tried"], s["hits"], s["misses"], s["added"]))
+
+
+if __name__ == "__main__":
+    main()

@@ -17,6 +17,7 @@ import argparse
 import re
 from urllib.parse import urljoin, urlsplit
 
+from apidiscovery import idpool
 from apidiscovery.httpkit import auth_header, classify
 from apidiscovery.models.observation import ObservationRow
 from apidiscovery.runstore import RunStore
@@ -29,19 +30,16 @@ _LIST_EPS = ["/api/projects", "/api/tasks", "/api/documents", "/api/users",
 _ID_SEG = re.compile(r"^(\{[^}]+\}|\d+|[a-zA-Z]+-\d+|[0-9a-fA-F]{8}-[0-9a-fA-F-]{20,})$")
 
 
-def _collect_id_pool(client, base, headers):
-    """Gom id thật theo resource từ GET-list (để resolve /x/{id})."""
-    pool = {}
-    for ep in _LIST_EPS:
-        res = ep.rsplit("/", 1)[-1]
+def _collect_id_pool(client, base, headers, templates=()):
+    """Gom id thật: list phẳng + list LỒNG (/api/<cha>/{id}/<con>) suy từ endpoint đã thấy."""
+    def get(path):
         try:
-            data = client.get(urljoin(base + "/", ep.lstrip("/")), headers=headers).json()
+            return client.get(urljoin(base + "/", path.lstrip("/")), headers=headers).json()
         except Exception:
-            continue
-        items = data.get("items") or data.get("data") or (data if isinstance(data, list) else [])
-        ids = [it["id"] for it in items if isinstance(it, dict) and "id" in it]
-        if ids:
-            pool[res] = ids
+            return None
+    pool = idpool.collect_flat(get, _LIST_EPS)
+    if templates:
+        idpool.harvest_nested(get, pool, idpool.nested_templates(templates))
     return pool
 
 
@@ -75,7 +73,10 @@ def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None) -> int:
     with httpx.Client(timeout=15, follow_redirects=False) as client:
         # Pool id thật (dùng session role đầu tiên có quyền cao nhất sẵn có).
         admin_sess = sessions.get("admin") or next(iter(sessions.values()), None)
-        pool = _collect_id_pool(client, base_url, auth_header(admin_sess)) if admin_sess else {}
+        templates = {(normalizer.templatize(e).method.value,
+                      normalizer.templatize(e).path_template) for e in endpoints}
+        pool = _collect_id_pool(client, base_url, auth_header(admin_sess),
+                                templates) if admin_sess else {}
         for ep in endpoints:
             template = normalizer.templatize(ep)
             key = (host, template.method.value, template.path_template)

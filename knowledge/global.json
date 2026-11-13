@@ -1,0 +1,11 @@
+{
+  "guess_wordlist": [],
+  "body_vocab": [],
+  "lifecycle_vocab": [],
+  "error_lexicon": {},
+  "_meta": {
+    "promoted_at": "2026-11-13T12:57:47",
+    "min_targets": 2,
+    "source_targets": 1
+  }
+}

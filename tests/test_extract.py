@@ -4,8 +4,31 @@ from apidiscovery.extract import extract_paths
 
 
 def test_finds_quoted_api_paths():
+    # '/api/v1/orders/'+id là chuỗi NỐI -> ghép thành template, không để lại mảnh rác.
     js = """fetch("/api/users"); axios.get('/api/v1/orders/'+id);"""
-    assert extract_paths(js) == {"/api/users", "/api/v1/orders/"}
+    assert extract_paths(js) == {"/api/users", "/api/v1/orders/{id}"}
+
+
+def test_reconstructs_concatenated_nested_path():
+    js = 'API.get("/api/projects/" + pid + "/members"); API.del("/api/projects/"+pid)'
+    got = extract_paths(js)
+    assert "/api/projects/{id}/members" in got      # endpoint THẬT được khôi phục
+    assert "/api/projects/{id}" in got
+
+
+def test_concat_with_query_param_keeps_base_path():
+    # "/api/search/suggest?q=" + q  -> endpoint THẬT /api/search/suggest (bỏ query)
+    js = 'API.get("/api/search/suggest?q=" + encodeURIComponent(q))'
+    got = extract_paths(js)
+    assert "/api/search/suggest" in got
+    assert "/api/search/suggest?q=" not in got      # mảnh query không để lại
+
+
+def test_drops_concat_fragment_literals():
+    js = 'API.post("/api/projects/" + pid + "/members/" + uid)'
+    got = extract_paths(js)
+    assert got == {"/api/projects/{id}/members/{id}"}
+    assert "/members" not in got and "/api/projects/" not in got   # mảnh rác bị loại
 
 
 def test_finds_href_and_template_literals():

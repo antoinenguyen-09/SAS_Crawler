@@ -47,6 +47,23 @@ def run_stamp(now: datetime) -> str:
     return now.strftime(_STAMP_FMT)
 
 
+def target_dir_for(base_url: str, root: str | Path = DEFAULT_ROOT) -> Path:
+    """Thư mục target của một URL (KHÔNG tạo run subfolder, KHÔNG mkdir).
+
+    Dùng để định vị file dùng-chung-theo-target (accounts.json, target.json,
+    knowledge.json) TRƯỚC khi có một lần chạy cụ thể.
+    """
+    return Path(root) / target_slug(base_url)
+
+
+def accounts_path_for(base_url: str, root: str | Path = DEFAULT_ROOT) -> Path:
+    """Đường dẫn file accounts theo target: <root>/<slug>/accounts.json.
+
+    Nằm trong runs/ (đã gitignore) -> secret/username không bao giờ lên git.
+    """
+    return target_dir_for(base_url, root) / "accounts.json"
+
+
 @dataclass
 class Workspace:
     """Trỏ tới thư mục của MỘT lần chạy; cung cấp đường dẫn để ghi output."""

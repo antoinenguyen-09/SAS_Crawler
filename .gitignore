@@ -1,6 +1,9 @@
 # Output các lần chạy (cô lập theo target/ngày-giờ) — không commit.
 runs/
 
+# Bằng chứng cross-target (chứa slug/hostname target) — CHỈ commit global.json đã duyệt.
+knowledge/*.candidates.json
+
 # File account thật (chứa username/role thật) — chỉ commit accounts.example.json.
 accounts.json
 accounts.*.json

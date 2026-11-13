@@ -54,7 +54,7 @@ def _try_forms(page, crumb, maxn=8):
             continue
         try:
             if crumb is not None:
-                crumb[0] = "form: %s" % txt[:24]
+                crumb[0] = "Home > %s (form)" % txt[:24]
             t.click(timeout=1200)
             page.wait_for_timeout(450)
             for inp in page.query_selector_all(
@@ -84,6 +84,173 @@ def _try_forms(page, crumb, maxn=8):
             done += 1
         except Exception:
             continue
+
+
+# --- Đặt tên API theo BREADCRUMB: "Home > Menu > [Record] > Action" ---------
+import re as _re
+
+# Nút/liên kết là một HÀNH ĐỘNG (bước cuối của breadcrumb).
+_ACTION_RE = _re.compile(
+    r"view|detail|xem|chi ?ti[eế]t|create|add|new|th[eê]m|t[aạ]o|edit|s[uử]a|"
+    r"update|c[aậ]p nh[aậ]t|open|m[oở]|show|manage|qu[aả]n|export|download|t[aả]i|"
+    r"report|b[aá]o ?c[aá]o|approve|duy[eệ]t|submit|g[uử]i|assign|invite|m[oờ]i|"
+    r"print|in|filter|l[oọ]c", _re.I)
+# Hành động PHÁ HUỶ -> bỏ qua khi tự lái (tránh xoá dữ liệu actor).
+_SKIP_RE = _re.compile(
+    r"delete|remove|xo[aá]|destroy|disable|logout|đăng ?xu[aấ]t|sign ?out|reset", _re.I)
+
+
+def _crumb_score(crumb):
+    """Ưu tiên breadcrumb CỤ THỂ hơn: nhiều cấp '>' thì cao; rỗng/'(home)' bị phạt."""
+    if not crumb or crumb == "(home)" or crumb == "Home":
+        return -1
+    s = crumb.count(">")
+    if "\t" in crumb:        # nhãn cũ chưa làm sạch -> nhường bản sạch khi hoà cấp
+        s -= 1
+    return s
+
+
+def _clean(text):
+    """Lấy Ô ĐẦU (tách theo tab/xuống dòng) + gộp khoảng trắng -> nhãn gọn.
+
+    Hàng bảng inner_text nối các ô bằng tab: 'prj-1004\\tSecurity Audit' -> 'prj-1004'
+    (mã bản ghi), 'Mai Nguyen\\tmanager@demo.local' -> 'Mai Nguyen'.
+    """
+    t = _re.split(r"[\t\n]", text or "", 1)[0]
+    t = _re.sub(r"\s+", " ", t).strip()
+    return t[:28]
+
+
+# Nhãn rác: nút đóng, toast, trạng thái rỗng -> không phải record thật.
+_NOISE_RE = _re.compile(r"^[\W_]*$|không có|no data|empty|trống|thành công|×|✕|✅|❌", _re.I)
+
+
+def _label(el):
+    """Nhãn ngắn gọn của một element (ô đầu -> aria-label -> title)."""
+    try:
+        t = _clean(el.inner_text() or "")
+    except Exception:
+        t = ""
+    if not t:
+        try:
+            t = _clean(el.get_attribute("aria-label")
+                       or el.get_attribute("title") or "")
+        except Exception:
+            t = ""
+    return t
+
+
+def _visible_labels(page, selector, filt=None, maxn=12):
+    """Danh sách nhãn (duy nhất, theo thứ tự) của element thấy được + lọc."""
+    out, seen = [], set()
+    for el in page.query_selector_all(selector):
+        try:
+            if not el.is_visible():
+                continue
+        except Exception:
+            continue
+        lb = _label(el)
+        if not lb or len(lb) < 2 or lb in seen or _SKIP_RE.search(lb):
+            continue
+        if _NOISE_RE.search(lb):
+            continue
+        if filt is not None and not filt.search(lb):
+            continue
+        seen.add(lb)
+        out.append(lb)
+        if len(out) >= maxn:
+            break
+    return out
+
+
+def _click_label(page, selector, text, settle_ms):
+    """Click element đầu tiên (thấy được) có nhãn == text. True nếu click được."""
+    for el in page.query_selector_all(selector):
+        try:
+            if el.is_visible() and _label(el) == text:
+                el.click(timeout=1500)
+                page.wait_for_timeout(settle_ms)
+                return True
+        except Exception:
+            continue
+    return False
+
+
+_ACTION_SEL = ("button, a[role='button'], .btn, [data-action], main a, "
+               "[role='main'] a, .content a, table a, .table a, ul li a")
+_ROW_SEL = ("table tbody tr a, table tbody tr button, tbody tr td a, "
+            ".list-item a, [data-id] a, .card a")
+
+
+def _drive_breadcrumb(page, crumb, nav_sel, home_url, max_clicks=25, settle_ms=700):
+    """Lái phân cấp để ĐẶT TÊN đủ đường dẫn: Home > Menu > [Record] > Action.
+
+    - Mức 2: mỗi mục menu (nav_sel) -> "Home > Menu" (bắt endpoint list).
+    - Mức 3a: action ngay trên trang menu (Create/Export…) -> "Home > Menu > Action".
+    - Mức 3b: một vài bản ghi (row) -> "Home > Menu > <record>".
+    - Mức 4: action trong chi tiết bản ghi -> "Home > Menu > <record> > Action".
+    Mỗi lần vào sâu đều điều hướng lại từ Home để trạng thái ổn định. Best-effort,
+    có ngân sách click. Trả False nếu không thấy menu -> caller fallback vòng phẳng.
+    """
+    budget = [max_clicks]
+
+    def go_home():
+        try:
+            page.goto(home_url, wait_until="networkidle", timeout=15000)
+        except Exception:
+            pass
+
+    go_home()
+    menus = _visible_labels(page, nav_sel, maxn=12)
+    if not menus:
+        return False
+
+    for menu in menus:
+        if budget[0] <= 0:
+            break
+        go_home()
+        if not _click_label(page, nav_sel, menu, settle_ms):
+            continue
+        crumb[0] = "Home > " + menu            # endpoint list/trang của menu
+        budget[0] -= 1
+
+        # (3a) action trực tiếp trên trang menu: Create/Add/Export/Filter…
+        for act in _visible_labels(page, _ACTION_SEL, _ACTION_RE, maxn=6):
+            if budget[0] <= 0:
+                break
+            go_home()
+            if not _click_label(page, nav_sel, menu, settle_ms):
+                break
+            crumb[0] = "Home > %s > %s" % (menu, act)
+            if _click_label(page, _ACTION_SEL, act, settle_ms):
+                budget[0] -= 1
+
+        # (3b/4) mở vài bản ghi rồi lái action trong chi tiết.
+        go_home()
+        if not _click_label(page, nav_sel, menu, settle_ms):
+            continue
+        for row in _visible_labels(page, _ROW_SEL, maxn=3):
+            if budget[0] <= 0:
+                break
+            go_home()
+            if not _click_label(page, nav_sel, menu, settle_ms):
+                break
+            crumb[0] = "Home > %s > %s" % (menu, row)
+            if not _click_label(page, _ROW_SEL, row, settle_ms):
+                continue
+            budget[0] -= 1
+            for da in _visible_labels(page, _ACTION_SEL, _ACTION_RE, maxn=4):
+                if budget[0] <= 0:
+                    break
+                crumb[0] = "Home > %s > %s > %s" % (menu, row, da)
+                if _click_label(page, _ACTION_SEL, da, settle_ms):
+                    budget[0] -= 1
+                    try:
+                        page.keyboard.press("Escape")
+                        page.wait_for_timeout(150)
+                    except Exception:
+                        pass
+    return True
 
 
 def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
@@ -131,15 +298,24 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
             if submit_forms:
                 _try_forms(page, crumb)
         else:
-            for h in page.query_selector_all(selectors)[:max_clicks]:
-                try:
-                    txt = (h.inner_text() or "").strip().split("\n")[0][:28] or "(click)"
-                    route = page.url.split("#/")[-1] if "#/" in page.url else ""
-                    crumb[0] = ("%s > %s" % (route, txt)) if route else txt
-                    h.click(timeout=1500)
-                    page.wait_for_timeout(settle_ms)
-                except Exception:
-                    continue
+            ok = False
+            try:
+                ok = _drive_breadcrumb(page, crumb, selectors, base_url,
+                                       max_clicks, settle_ms)
+            except Exception:
+                ok = False
+            if not ok:
+                # Fallback: vòng phẳng (không dựng được cây menu) — vẫn gắn "Home >".
+                for h in page.query_selector_all(selectors)[:max_clicks]:
+                    try:
+                        txt = (h.inner_text() or "").strip().split("\n")[0][:28] or "(click)"
+                        route = page.url.split("#/")[-1] if "#/" in page.url else ""
+                        crumb[0] = ("Home > %s > %s" % (route, txt)) if route \
+                            else ("Home > %s" % txt)
+                        h.click(timeout=1500)
+                        page.wait_for_timeout(settle_ms)
+                    except Exception:
+                        continue
             if submit_forms:
                 _try_forms(page, crumb)
         browser.close()
@@ -169,7 +345,9 @@ def main(argv=None):
                      submit_forms=args.submit_forms)
 
     norm = EndpointNormalizer()
-    existing = {e.url: e for e in store.load_endpoints()}
+    # Key theo (method, url): KHÔNG gộp theo mình url -> tránh nuốt endpoint khác
+    # method cùng URL (vd GET static vs POST introspection /api/auth/login).
+    existing = {(e.method.value, e.url): e for e in store.load_endpoints()}
     rd = pathlib.Path(args.run_dir)
     bodies = {}
     if (rd / "bodies.json").exists():
@@ -185,14 +363,16 @@ def main(argv=None):
         except ValueError:
             mm = Method.GET
         url = it["url"]
-        if url in existing:
-            existing[url].channels.add(Channel.UI_CRAWL)
-            if not existing[url].ui_path:
-                existing[url].ui_path = it["crumb"]
+        k = (mm.value, url)
+        if k in existing:
+            existing[k].channels.add(Channel.UI_CRAWL)
+            # Giữ breadcrumb CỤ THỂ nhất (nhiều cấp, không phải '(home)').
+            if _crumb_score(it["crumb"]) > _crumb_score(existing[k].ui_path):
+                existing[k].ui_path = it["crumb"]
         else:
-            existing[url] = Endpoint(method=mm, url=url, ui_path=it["crumb"],
-                                     channels={Channel.UI_CRAWL, Channel.PASSIVE_TRAFFIC},
-                                     source_note="browser role=%s" % args.role)
+            existing[k] = Endpoint(method=mm, url=url, ui_path=it["crumb"],
+                                   channels={Channel.UI_CRAWL, Channel.PASSIVE_TRAFFIC},
+                                   source_note="browser role=%s" % args.role)
             added += 1
         # Lưu body THẬT (do UI gửi) để synth replay.
         if it["body"] and m in ("POST", "PUT", "PATCH"):
@@ -203,6 +383,11 @@ def main(argv=None):
             if isinstance(parsed, dict):
                 tmpl = norm.templatize(Endpoint(method=mm, url=url)).path_template
                 bodies["%s %s" % (m, tmpl)] = parsed
+    # Chuẩn hoá breadcrumb: làm sạch từng cấp (bỏ tab/khoảng trắng thừa) kể cả
+    # nhãn cũ còn sót, để ui_path lưu ra luôn gọn: "Home > Menu > Record > Action".
+    for e in existing.values():
+        if e.ui_path and ("\t" in e.ui_path or "  " in e.ui_path):
+            e.ui_path = " > ".join(_clean(seg) for seg in e.ui_path.split(">"))
     store.save_endpoints(list(existing.values()))
     (rd / "bodies.json").write_text(json.dumps(bodies, ensure_ascii=False, indent=2),
                                     encoding="utf-8")

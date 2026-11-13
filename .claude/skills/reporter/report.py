@@ -34,7 +34,10 @@ def build_report_dict(run_dir, base_url, id_hints=None) -> dict:
     ctx.table = store.load_table()
 
     asyncio.run(EndpointNormalizer(id_hints).run(ctx))
-    recall = RecallEstimator().estimate(ctx, method="chao2")
+    estimator = RecallEstimator()
+    recall = estimator.estimate(ctx, method="chao2")
+    # Năng lực BLACK-BOX thật: loại kênh introspection (openapi không có ở bài toán thật).
+    recall_bb = estimator.estimate(ctx, method="chao2", exclude_channels={"introspection"})
     matrix = Reporter().project_matrix(ctx)
 
     label_counts: dict[str, int] = {}
@@ -57,9 +60,17 @@ def build_report_dict(run_dir, base_url, id_hints=None) -> dict:
         "endpoints_2xx": ok2xx,            # gọi thành công
         "recall_estimate": {
             "observed": recall.observed_count,
-            "estimated_total": recall.estimated_total,
-            "recall_lower_bound": recall.recall_lower_bound,
+            "estimated_total_min": recall.estimated_total,   # N_hat = cận DƯỚI của tổng thật
+            "recall_optimistic": recall.recall_optimistic,   # S/N_hat = cận TRÊN của recall thật
+            "incidence_fk": recall.incidence,                # f1,f2,... để kiểm chứng
             "method": recall.method,
+        },
+        # Recall khi KHÔNG có openapi (bài toán thật) — thường thấp hơn nhiều.
+        "recall_blackbox_no_introspection": {
+            "observed": recall_bb.observed_count,
+            "estimated_total_min": recall_bb.estimated_total,
+            "recall_optimistic": recall_bb.recall_optimistic,
+            "incidence_fk": recall_bb.incidence,
         },
         "authz_matrix": {
             "roles": matrix.roles,

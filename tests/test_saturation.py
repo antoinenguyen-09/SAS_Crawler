@@ -18,7 +18,7 @@ class FakeEstimator:
         return RecallEstimate(
             observed_count=10,
             estimated_total=10 / self._recall if self._recall else 1,
-            recall_lower_bound=self._recall,
+            recall_optimistic=self._recall,
         )
 
 
