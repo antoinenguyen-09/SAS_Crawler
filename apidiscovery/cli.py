@@ -79,34 +79,60 @@ def accounts_template(base_url: str) -> dict:
     }
 
 
-def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str) -> tuple[str, list[dict]]:
-    """Định vị accounts THEO TARGET; nếu chưa có -> tạo template & yêu cầu điền.
+def _write_accounts(path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    Thứ tự tìm:
-      1) --accounts <file> nếu truyền tường minh.
-      2) runs/<slug>/accounts.json  (vị trí chuẩn: cô lập theo target, trong gitignore).
-    Nếu không thấy -> ghi template vào (2), in 'NEED_ACCOUNTS: <path>' rồi exit(2)
-    để skill/AI HỎI người dùng điền account trước khi crawl.
+
+def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str,
+                    add_accounts: list | None = None) -> tuple[str, list[dict]]:
+    """Định vị + CHUẨN HOÁ accounts THEO TARGET; cho phép khai báo thêm; nếu chưa có -> hỏi.
+
+    Thứ tự:
+      1) --accounts <file> tường minh.
+      2) runs/<slug>/accounts.json (vị trí chuẩn: cô lập theo target, gitignore).
+    `add_accounts` (từ --add-account) = khai báo thêm kiểu lỏng ('role:user:secret'…),
+    được CHUẨN HOÁ về đúng định dạng rồi merge vào file target.
+    Không có account nào -> ghi template + in 'NEED_ACCOUNTS' + exit(2) để AI hỏi người dùng.
     """
+    from apidiscovery import accounts as acc
     from apidiscovery.workspace import accounts_path_for
 
-    if accounts_arg:
-        return load_accounts_file(accounts_arg)
+    if accounts_arg:                                   # file tường minh -> chuẩn hoá luôn
+        file_url, items = load_accounts_file(accounts_arg)
+        norm = acc.normalize_accounts(items, base_url or file_url)
+        return norm["base_url"] or "", norm["accounts"]
 
     path = accounts_path_for(base_url, output_root)
-    if path.exists():
-        _, accounts = load_accounts_file(str(path))
-        print("Accounts   :", str(path), "(%d role)" % len(accounts))
-        return "", accounts
+    existing = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    # File template CHƯA điền (có '_huong_dan') -> coi như rỗng để không nuốt placeholder.
+    is_template = isinstance(existing, dict) and "_huong_dan" in existing
+    real_existing = {} if is_template else existing
 
-    # Chưa có account cho target này -> tạo template, yêu cầu người dùng điền.
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(accounts_template(base_url), ensure_ascii=False, indent=2),
-                    encoding="utf-8")
+    if add_accounts:                                   # khai báo thêm -> merge + chuẩn hoá + ghi
+        merged = acc.merge_accounts(real_existing, add_accounts, base_url)
+        _write_accounts(path, merged)
+        print("Accounts   :", str(path), "(+%d khai báo, tổng %d role)"
+              % (len(add_accounts), len(merged["accounts"])))
+        return merged["base_url"] or "", merged["accounts"]
+
+    if real_existing.get("accounts"):                  # đã điền -> chuẩn hoá (tự sửa định dạng lỏng)
+        norm = acc.normalize_accounts(real_existing["accounts"],
+                                      base_url or real_existing.get("base_url"))
+        if norm["accounts"] != real_existing["accounts"]:   # file lỏng -> ghi lại bản chuẩn
+            _write_accounts(path, norm)
+        print("Accounts   :", str(path), "(%d role)" % len(norm["accounts"]))
+        return norm["base_url"] or "", norm["accounts"]
+
+    # Chưa có account cho target này (hoặc mới chỉ có template) -> yêu cầu điền/khai báo.
+    _write_accounts(path, accounts_template(base_url))
     print("NEED_ACCOUNTS:", str(path))
     print("Chưa có account cho target này. Đã tạo template ở đường dẫn trên.")
-    print("-> Mở file, điền role/username thật (mật khẩu qua biến môi trường secret_env),")
-    print("   rồi chạy lại /apidiscovery cùng URL. (File nằm trong runs/ -> không lên git.)")
+    print("-> Cách 1: mở file điền role/username (mật khẩu qua biến env secret_env).")
+    print("-> Cách 2: khai báo nhanh, vd:")
+    print("     python -m apidiscovery --url %s \\" % (base_url or "<URL>"))
+    print("        --add-account \"admin:admin@site.com\" --add-account \"user:u@site.com\"")
+    print("   (tự chuẩn hoá về đúng định dạng; mật khẩu để trống -> dùng env <ROLE>_PW).")
     raise SystemExit(2)
 
 
@@ -120,6 +146,9 @@ def _parse_args(argv=None) -> argparse.Namespace:
                    help="(tùy chọn) file accounts tường minh. Bỏ trống -> dùng "
                         "runs/<slug>/accounts.json (cô lập theo target).")
     p.add_argument("--output-root", default="runs", help="thư mục gốc output (mặc định: runs)")
+    p.add_argument("--add-account", action="append", metavar="ROLE:USER[:SECRET]", default=[],
+                   help="Khai báo thêm 1 account (lặp nhiều lần). Kiểu lỏng được chuẩn hoá: "
+                        "'admin:a@x.com:pw' hoặc 'manager=m@x.com'. Bỏ secret -> dùng env <ROLE>_PW.")
     return p.parse_args(argv)
 
 
@@ -148,7 +177,11 @@ def main(argv=None) -> None:
     if not base_url:
         raise SystemExit("Thiếu base_url: truyền --url (hoặc --accounts có base_url).")
 
-    file_url, accounts = ensure_accounts(base_url, args.accounts, args.output_root)
+    try:
+        file_url, accounts = ensure_accounts(base_url, args.accounts, args.output_root,
+                                             add_accounts=args.add_account)
+    except ValueError as e:                       # khai báo account sai định dạng -> báo rõ
+        raise SystemExit("Account không hợp lệ: %s" % e)
     base_url = base_url or file_url
     if not accounts:
         raise SystemExit("File accounts rỗng — thêm ít nhất 1 role vào 'accounts'.")

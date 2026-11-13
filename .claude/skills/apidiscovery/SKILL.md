@@ -42,14 +42,25 @@ Account phải nằm trong folder target. Chạy lệnh setup (tự định vị
 OUT=$(python -m apidiscovery --url <BASE_URL>)   # không cần --accounts
 RUN_DIR=$(echo "$OUT" | sed -n 's/^Run folder *: //p')
 ```
-**Nếu output có dòng `NEED_ACCOUNTS: <path>`** → chưa có account cho target này; tool
-đã tạo sẵn template ở `<path>`. DỪNG LẠI và **HỎI người dùng** điền account (role,
-username; mật khẩu đặt qua biến môi trường `secret_env`) vào đúng file đó, rồi chạy
-lại bước 0. ĐỪNG crawl ẩn danh nếu người dùng muốn đa-role — chờ họ thêm account.
+**Nếu output có dòng `NEED_ACCOUNTS: <path>`** → chưa có account. DỪNG LẠI và **HỎI
+người dùng** khai báo account. Có 2 cách (CLI tự CHUẨN HOÁ về đúng định dạng):
+- **Khai báo nhanh** (khuyến nghị khi hỏi xong) — mỗi role một `--add-account`, kiểu lỏng
+  `role:username[:secret]` hoặc `role=username`; thiếu secret → dùng env `<ROLE>_PW`:
+  ```bash
+  python -m apidiscovery --url <BASE_URL> \
+    --add-account "admin:admin@site.com" --add-account "manager:m@site.com" \
+    --add-account "analyst:a@site.com"
+  ```
+  CLI tự: suy `rank` theo tên role (admin>manager>user), nhận field linh hoạt
+  (user/email/password…), dedupe, ghi `runs/<slug>/accounts.json` ĐÚNG schema.
+- **Hoặc** mở file template `<path>` điền tay rồi chạy lại bước 0.
+
+Secret: ưu tiên biến môi trường (`secret_env`); đặt trước khi login, vd
+`export ADMIN_PW=...`. ĐỪNG crawl ẩn danh nếu người dùng muốn đa-role — chờ họ khai báo.
 
 Khi đã có account → `RUN_DIR` = `runs/<slug>/<ngày_giờ>/`; mọi tool ghi vào đó.
-`recipe.json` cho login (mẫu `recipe.example.json`). Secret qua biến môi trường
-(`--secret-env`). (Truyền `--accounts <file>` chỉ khi cần dùng file ở nơi khác.)
+`recipe.json` cho login (mẫu `recipe.example.json`). (Truyền `--accounts <file>` chỉ khi
+cần dùng file ở nơi khác — cũng được chuẩn hoá khi nạp.)
 
 ## 1. app-analyzer — hiểu app (prior)
 Xem trang chủ + menu → tóm tắt app làm gì, đoán **entity** (User/Order/Document…) +
