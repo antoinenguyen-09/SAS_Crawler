@@ -17,12 +17,28 @@ import argparse
 import re
 from urllib.parse import urljoin, urlsplit
 
-from apidiscovery.extract import extract_paths
+from apidiscovery.extract import extract_paths, infer_mounts, join_mounts, normalize_js
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
 
 _SCRIPT_SRC_RE = re.compile(r"""<script[^>]+src=['"]([^'"]+)['"]""", re.IGNORECASE)
 _CALL_RE = re.compile(r"\.(post|put|patch)\s*\(", re.IGNORECASE)
+# Tên file .js tham chiếu trong corpus/manifest (lazy-loaded bundle) — FIX-06.
+_JS_REF_RE = re.compile(r"""['"`]([A-Za-z0-9_./\-]+\.js)['"`]""")
+
+
+def js_file_refs(text: str) -> set[str]:
+    """Tên file .js nhắc trong corpus (bundle lazy, manifest) — để tải thêm (FIX-06).
+
+    SPA lazy-load hàng trăm module nghiệp vụ qua *-assets.js / *.manifest.json mà
+    `<script src>` ở index.html không liệt kê -> bỏ sót ~95% corpus nếu không mở rộng.
+    """
+    out = set()
+    for m in _JS_REF_RE.finditer(text or ""):
+        ref = m.group(1)
+        if ref.endswith(".js") and not ref.startswith(("http://", "https://", "//")):
+            out.add(ref)
+    return out
 
 
 def _template_from_expr(expr: str) -> str | None:
@@ -168,10 +184,39 @@ def harvest_introspection(base_url: str) -> list[Endpoint]:
     return list(out.values())
 
 
-def harvest(base_url: str) -> list[Endpoint]:
+def _expand_lazy_js(client, base_url, seed_texts, cap=250, rounds=2):
+    """Tải thêm JS lazy-loaded tham chiếu trong corpus (FIX-06), same-origin, có cap."""
+    base_host = urlsplit(base_url).netloc
+    seen_urls: set[str] = set()
+    texts = list(seed_texts)
+    frontier = set()
+    for t in seed_texts:
+        frontier |= js_file_refs(t)
+    for _ in range(rounds):
+        nxt = set()
+        for ref in sorted(frontier):
+            if len(seen_urls) >= cap:
+                break
+            full = urljoin(base_url + "/", ref.lstrip("/"))
+            if full in seen_urls or urlsplit(full).netloc != base_host:
+                continue
+            seen_urls.add(full)
+            try:
+                body = client.get(full).text
+            except Exception:
+                continue
+            texts.append(body)
+            nxt |= js_file_refs(body)
+        frontier = nxt - seen_urls
+        if not frontier or len(seen_urls) >= cap:
+            break
+    return texts, len(seen_urls)
+
+
+def harvest(base_url: str):
     import httpx
 
-    endpoints: dict[str, Endpoint] = {}
+    endpoints: dict[tuple, Endpoint] = {}      # key (method, url) — giữ cả GET lẫn POST
     with httpx.Client(timeout=15, follow_redirects=True) as client:
         html = client.get(base_url).text
         texts = [html]
@@ -180,15 +225,43 @@ def harvest(base_url: str) -> list[Endpoint]:
                 texts.append(client.get(src).text)
             except Exception:
                 continue
+        texts, lazy_n = _expand_lazy_js(client, base_url, texts)   # FIX-06 lazy bundles
+
+    # Chuẩn hoá template literal/encodeURIComponent TRƯỚC khi rút (FIX-F1).
+    texts = [normalize_js(t) for t in texts]
+    corpus = "\n".join(texts)
+    mounts = infer_mounts(corpus)
+
     js_bodies: dict = {}
+    raw_paths: set[str] = set()
     for text in texts:
-        for path in extract_paths(text):
-            url = urljoin(base_url, path)
-            endpoints.setdefault(url, Endpoint(
-                method=Method.GET, url=url, channels={Channel.STATIC_JS},
-                source_note="static harvest"))
-        js_bodies.update(extract_js_bodies(text))   # body-schema từ JS
-    return list(endpoints.values()), js_bodies
+        raw_paths |= extract_paths(text)
+        js_bodies.update(extract_js_bodies(text))   # body-schema + METHOD thật từ JS
+
+    def _add(method, url, note):
+        k = (method.value, url)
+        if k in endpoints:
+            endpoints[k].channels.add(Channel.STATIC_JS)
+        else:
+            endpoints[k] = Endpoint(method=method, url=url,
+                                    channels={Channel.STATIC_JS}, source_note=note)
+
+    # GET cho mọi path (gồm biến thể ghép mount × fragment — FIX-F1).
+    for path in join_mounts(raw_paths, mounts):
+        _add(Method.GET, urljoin(base_url, path), "static harvest")
+    # METHOD THẬT từ JS (apiRequest(path,body,'POST') / .post()/… — FIX-06): key 'M /tmpl'.
+    for key in js_bodies:
+        parts = key.split(" ", 1)
+        if len(parts) != 2:
+            continue
+        mname, tmpl = parts[0].upper(), parts[1]
+        if mname not in Method.__members__ or mname == "GET":
+            continue
+        variants = {tmpl} if tmpl.startswith(("/api", "/rest", "/graphql")) \
+            else join_mounts({tmpl}, mounts)
+        for p in variants:
+            _add(Method(mname), urljoin(base_url, p), "static harvest:js-method")
+    return list(endpoints.values()), js_bodies, {"mounts": sorted(mounts), "lazy_js": lazy_n}
 
 
 def main(argv=None) -> None:
@@ -198,7 +271,7 @@ def main(argv=None) -> None:
     args = p.parse_args(argv)
 
     store = RunStore(args.run_dir)
-    static, js_bodies = harvest(args.base_url)
+    static, js_bodies, hmeta = harvest(args.base_url)
     introspect = harvest_introspection(args.base_url)
     found = static + introspect
     import json as _json
@@ -219,10 +292,12 @@ def main(argv=None) -> None:
     (pathlib.Path(args.run_dir) / "harvest_output.json").write_text(_json.dumps(
         {"static_js": len(static), "introspection": len(introspect),
          "js_body_schemas": len(js_bodies), "added": added, "total": len(existing),
+         "mounts": hmeta.get("mounts", []), "lazy_js_fetched": hmeta.get("lazy_js", 0),
          "introspection_available": len(introspect) > 0}, ensure_ascii=False, indent=2),
         encoding="utf-8")
-    print("harvest: static=%d, introspection=%d, js_bodies=%d (field từ JS), tổng %d -> harvest_output.json"
-          % (len(static), len(introspect), len(js_bodies), len(existing)))
+    print("harvest: static=%d (mounts=%s, lazy-js=%d), introspection=%d, js_bodies=%d, tổng %d -> harvest_output.json"
+          % (len(static), ",".join(hmeta.get("mounts", [])) or "-", hmeta.get("lazy_js", 0),
+             len(introspect), len(js_bodies), len(existing)))
 
 
 if __name__ == "__main__":

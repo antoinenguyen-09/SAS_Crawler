@@ -1,6 +1,7 @@
 """extract — rút path endpoint từ HTML/JS (kênh static_js). Hàm thuần."""
 
-from apidiscovery.extract import extract_paths
+from apidiscovery.extract import (extract_paths, infer_mounts, join_mounts,
+                                  normalize_js)
 
 
 def test_finds_quoted_api_paths():
@@ -78,3 +79,36 @@ def test_keeps_php_page_path():
     got = extract_paths('a="/interface/new/new.php"; b="/portal/home.php"')
     assert "/interface/new/new.php" in got
     assert "/portal/home.php" in got
+
+
+# --- FIX-F1: template literal + mount inference (bench Pravo.Online) -------
+
+def test_normalize_js_template_literal_not_cut_at_paren():
+    # '${encodeURIComponent(id)}' cũ bị cắt tại '(' -> mất '/card'. Sau normalize giữ đủ.
+    js = "fetch(`/cases/${encodeURIComponent(id)}/card`)"
+    got = extract_paths(normalize_js(js))
+    assert "/cases/{id}/card" in got
+
+
+def test_normalize_js_unwraps_encodeuricomponent_in_concat():
+    js = "api('/cases/' + encodeURIComponent(id) + '/sections/' + key)"
+    got = extract_paths(normalize_js(js))
+    assert "/cases/{id}/sections/{id}" in got
+
+
+def test_infer_mounts_from_apibase_and_repeated_literal():
+    assert "/api/v1" in infer_mounts("const b = P.apiBase || '/api/v1';")
+    assert "/api/v2" in infer_mounts("x='/api/v2/a'; y='/api/v2/b';")   # literal lặp >=2
+    assert infer_mounts("nothing here") == set()
+
+
+def test_join_mounts_prepends_to_relative_fragment():
+    out = join_mounts({"/cases/{id}/card"}, {"/api/v1"})
+    assert "/api/v1/cases/{id}/card" in out and "/cases/{id}/card" in out
+
+
+def test_join_mounts_skips_single_segment_route_and_already_mounted():
+    out = join_mounts({"/dashboard", "/api/v1/users"}, {"/api/v1"})
+    assert "/api/v1/dashboard" not in out          # route web 1-segment -> không ghép
+    assert "/api/v1/users" in out                  # đã có mount -> giữ, không ghép đôi
+    assert "/api/v1/api/v1/users" not in out

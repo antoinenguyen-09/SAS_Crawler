@@ -183,10 +183,13 @@ seed → probe → report → learn.
 gospider **0.6%** — SPA + API nối-chuỗi-JS + auth + endpoint ẩn khiến crawler link/JS
 gần như vô dụng; giá trị của agent là ghép-chuỗi + đa-role + đoán + **gọi được**.
 
-**215 test xanh** cho phần lõi (toán + body-synthesis + probing + idpool + capture + authz + …).
+**223 test xanh** cho phần lõi (toán + body-synthesis + probing + idpool + capture + authz + …).
 
 **Kỹ thuật chính (đều có test / đo được):**
-- Ghép **chuỗi nối JS** `"/api/x/"+id+"/y"` → `/api/x/{id}/y` (extractor).
+- Ghép **chuỗi nối JS** `"/api/x/"+id+"/y"` → `/api/x/{id}/y` (extractor); **SPA hiện đại**
+  (bench Pravo.Online): chuẩn hoá `` `${encodeURIComponent(id)}` `` (không cắt tại `(`), suy
+  **mount** `apiBase||'/api/v1'` rồi ghép mount×fragment, tải **lazy-JS bundle**, stamp **method
+  thật** từ `.post()/.put()` → kênh static từ ~chết lên hàng trăm template (FIX-F1/06).
 - **idpool** gom id tài nguyên LỒNG (`/api/projects/{id}/tasks`) + collection (`/templates`).
 - **request-synthesizer** suy body (GET-infer / JS-schema / enum-fix 422) + resolve `*_id`
   tham chiếu + **2-pass re-seed** (tạo bản ghi ở pass 1 → gọi lại ở pass 2).

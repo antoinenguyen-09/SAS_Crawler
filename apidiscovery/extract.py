@@ -104,3 +104,81 @@ def extract_paths(text: str) -> set[str]:
             continue
         out.add(path.split("#", 1)[0])
     return out
+
+
+# --- FIX-F1: SPA hiện đại — chuẩn hoá template literal + suy mount (bench Pravo.Online) ---
+
+# `${encodeURIComponent(id)}` / `${x.y}` nội suy -> token {id}; `encodeURIComponent(x)` trần
+# -> mở ra 'x' để KHÔNG cắt chuỗi nối tại dấu '('.
+_TEMPL_ENC = re.compile(r"\$\{\s*encodeURIComponent\([^(){}]*\)\s*\}")
+_ENC_CALL = re.compile(r"encodeURIComponent\(([^(){}]*)\)")
+_TEMPL_ANY = re.compile(r"\$\{[^{}]{1,80}\}")
+
+
+def normalize_js(text: str) -> str:
+    """Chuẩn hoá biểu thức JS TRƯỚC khi rút path (FIX-F1).
+
+    `fetch(`/cases/${encodeURIComponent(id)}/card`)` cũ bị cắt tại '(' -> mất '/card'.
+    Thay nội suy template `${...}` -> `{id}`, và mở `encodeURIComponent(x)` -> `x` để
+    chuỗi nối không gãy. KHÔNG đổi ngữ nghĩa path, chỉ gỡ cú pháp JS.
+    """
+    text = _TEMPL_ENC.sub("{id}", text)
+    text = _ENC_CALL.sub(r"\1", text)
+    text = _TEMPL_ANY.sub("{id}", text)
+    return text
+
+
+# Khai báo mount: `apiBase || '/api/v1'`, `API_BASE = '/api'`, `baseURL:'/rest'`…
+_MOUNT_DECL = [
+    re.compile(r"""(?:apiBase|api_base|API_BASE|BASE_URL|baseURL|apiPrefix|baseApi|API_PREFIX)"""
+               r"""\s*(?:\|\||[:=])\s*['"`](/[A-Za-z0-9_\-/]*)['"`]"""),
+    re.compile(r"""\|\|\s*['"`](/api/v\d+|/api|/rest|/graphql)['"`]"""),
+]
+# Literal mount lặp lại (đếm, >=2 lần coi là mount thật).
+_MOUNT_LITERAL = re.compile(r"""['"`](/(?:api|rest)(?:/v\d+)?)(?=[/'"`])""")
+
+
+def infer_mounts(text: str) -> set[str]:
+    """Suy tiền tố mount API khai trong JS (apiBase/API_BASE/…) + literal /api/vN lặp.
+
+    Dùng để ghép mount × fragment tương đối. Rỗng -> caller mặc định {'/api'}.
+    """
+    mounts: set[str] = set()
+    for rx in _MOUNT_DECL:
+        for m in rx.finditer(text):
+            mounts.add(m.group(1).rstrip("/"))
+    counts: dict[str, int] = {}
+    for m in _MOUNT_LITERAL.finditer(text):
+        v = m.group(1)
+        counts[v] = counts.get(v, 0) + 1
+    for v, c in counts.items():
+        if c >= 2:
+            mounts.add(v)
+    return {m for m in mounts if m and m != "/"}
+
+
+_MOUNTED_PREFIXES = ("/api", "/rest", "/graphql")
+
+
+def join_mounts(paths, mounts) -> set[str]:
+    """Ghép mount × fragment tương đối (FIX-F1).
+
+    Fragment NHIỀU-segment hoặc có `{id}` mà KHÔNG bắt đầu bằng mount (vd
+    `/cases/{id}/card`) -> thêm biến thể `mount + fragment` (`/api/v1/cases/{id}/card`).
+    Giữ nguyên fragment gốc. Fragment 1-segment (vd `/dashboard` route web) KHÔNG ghép
+    để tránh nở ứng viên rác. Verdict 404 ở probe sẽ loại nốt phần đoán sai.
+    """
+    mounts = [m for m in (mounts or set()) if m]
+    out: set[str] = set(paths)
+    if not mounts:
+        return out
+    for p in paths:
+        if p.startswith(_MOUNTED_PREFIXES):
+            continue
+        segs = [s for s in p.split("/") if s]
+        if len(segs) < 2 and "{id}" not in p:        # 1-segment route -> bỏ qua
+            continue
+        for m in mounts:
+            if not p.startswith(m + "/") and p != m:
+                out.add(m + p)
+    return out
