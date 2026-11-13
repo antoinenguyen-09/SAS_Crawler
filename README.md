@@ -84,7 +84,7 @@ Tạo một file JSON (ví dụ `accounts.json`) liệt kê các account và **r
 Xem mẫu: [accounts.example.json](accounts.example.json).
 
 Account lưu THEO TARGET tại `runs/<slug>/accounts.json` (cô lập, đã `.gitignore`).
-Mỗi account **chọn MỘT** trong hai cách khai mật khẩu:
+Mật khẩu khai **INLINE** ở field `secret` (khai báo qua skill, **không** dùng biến môi trường):
 
 ```json
 {
@@ -92,26 +92,22 @@ Mỗi account **chọn MỘT** trong hai cách khai mật khẩu:
   "accounts": [
     { "role": "admin",   "rank": 3, "username": "admin@demo.local",    "secret": "admin123" },
     { "role": "manager", "rank": 2, "username": "manager@demo.local",  "secret": "manager123" },
-    { "role": "analyst", "rank": 1, "username": "analyst2@demo.local", "secret_env": "ANALYST_PW" }
+    { "role": "analyst", "rank": 1, "username": "analyst2@demo.local", "secret": "analyst123" }
   ]
 }
 ```
 
 - **`role`**: tên vai trò (dùng cho crawl đa-role + ma trận phân quyền).
 - **`rank`**: số càng nhỏ = quyền càng thấp (chọn "actor quyền-thấp-nhất đẩy được state").
-- **Mật khẩu — 2 cách:**
-  - **`secret`** = mật khẩu THẲNG trong file (tiện). File nằm trong `runs/` đã `.gitignore`
-    nên **không bao giờ lên git**; token/manifest cũng được redact. Phù hợp sandbox/CI.
-  - **`secret_env`** = TÊN biến môi trường (an toàn hơn, không ghi mật khẩu xuống đĩa):
-    ```bash
-    export ANALYST_PW=analyst123      # đặt trước khi login
-    ```
-- Khai báo nhanh không cần sửa JSON (tự chuẩn hoá, mật khẩu vào `secret`):
+- **`secret`**: mật khẩu THẲNG trong file. File nằm trong `runs/` đã `.gitignore` nên
+  **không bao giờ lên git**; token + manifest cũng được redact (`secret_ref="inline"`).
+- Khai báo nhanh qua skill (tự chuẩn hoá, mật khẩu vào `secret`):
   ```bash
   python .claude/skills/apidiscovery/setup.py --url <URL> \
-    --add-account "admin:admin@demo.local:admin123" --add-account "analyst:a@demo.local"
+    --add-account "admin:admin@demo.local:admin123" \
+    --add-account "analyst:a@demo.local:analyst123"
   ```
-  (có mật khẩu sau dấu `:` → `secret` trong file; bỏ → `secret_env=<ROLE>_PW`).
+  (mật khẩu sau dấu `:` thứ hai → `secret`; thiếu → `secret` rỗng, điền sau).
 - Chỉ `accounts.example.json` được commit; `accounts.json`/`runs/` bị chặn.
 
 ## 4. Chạy — gọi skill `apidiscovery` (cách chính)

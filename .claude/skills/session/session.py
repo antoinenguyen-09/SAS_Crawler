@@ -15,7 +15,6 @@ for _s in (sys.stdout, sys.stderr):
 
 import argparse
 import json
-import os
 
 from apidiscovery.httpkit import build_session, extract_token, render_body
 from apidiscovery.runstore import RunStore
@@ -42,12 +41,11 @@ def main(argv=None) -> None:
     p.add_argument("--base-url", required=True)
     p.add_argument("--role", required=True)
     p.add_argument("--username", required=True)
-    p.add_argument("--secret-env")
-    p.add_argument("--secret")
+    p.add_argument("--secret", required=True, help="mật khẩu inline (từ accounts.json)")
     p.add_argument("--recipe-file", required=True)
     args = p.parse_args(argv)
 
-    secret = os.environ.get(args.secret_env, "") if args.secret_env else (args.secret or "")
+    secret = args.secret or ""
     recipe = json.loads(open(args.recipe_file, encoding="utf-8").read())
     session = http_login(args.base_url, recipe, args.username, secret)
     store = RunStore(args.run_dir)

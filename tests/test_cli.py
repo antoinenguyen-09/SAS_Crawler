@@ -7,7 +7,7 @@ from apidiscovery.cli import build_config, run_manifest
 
 ACCOUNTS = [
     {"role": "admin", "rank": 3, "username": "admin@demo.local", "secret": "admin123"},
-    {"role": "manager", "rank": 2, "username": "manager@demo.local", "secret_env": "MGR_PW"},
+    {"role": "manager", "rank": 2, "username": "manager@demo.local", "secret": "manager123"},
     {"role": "analyst", "username": "analyst2@demo.local", "secret": "analyst123"},
 ]
 
@@ -30,9 +30,9 @@ def test_build_config_maps_roles_and_ranks():
 def test_secret_ref_never_stores_plaintext():
     cfg = build_config("http://x", ACCOUNTS)
     refs = [a.credential.secret_ref for a in cfg.accounts]
-    # inline -> 'inline'; env-based -> 'env:NAME'. KHÔNG bao giờ là mật khẩu thật.
-    assert refs == ["inline", "env:MGR_PW", "inline"]
-    assert "admin123" not in refs and "analyst123" not in refs
+    # Mật khẩu INLINE -> secret_ref luôn là 'inline' (model KHÔNG giữ plaintext).
+    assert refs == ["inline", "inline", "inline"]
+    assert not any(x in refs for x in ("admin123", "manager123", "analyst123"))
 
 
 def test_run_manifest_redacts_secrets():

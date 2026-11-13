@@ -3,16 +3,18 @@
 Người dùng khai báo account kiểu lỏng (thiếu rank, tên field khác nhau, mật khẩu inline,
 chuỗi 'role:user:pass'…) -> module này đưa về schema chuẩn:
     {"base_url": <url|None>,
-     "accounts": [{"role","rank","username", "secret_env" | "secret"}, ...]}
+     "accounts": [{"role","rank","username","secret"}, ...]}
+
+Mật khẩu CHỈ khai INLINE qua skill (field `secret`) — KHÔNG dùng biến môi trường.
+File accounts nằm trong runs/ (đã gitignore) nên mật khẩu không lên git; manifest redact.
 
 Quy tắc:
   - Field linh hoạt: username|user|email|login ; password|pass|pwd -> secret ;
-    secret_env|password_env|env ; role|type|group ; rank|level.
+    role|type|group ; rank|level.
   - role + username BẮT BUỘC (thiếu -> lỗi rõ ràng).
   - rank: lấy explicit; nếu không có -> suy từ TÊN role (admin>manager>user); cuối cùng
     theo thứ tự khai báo.
-  - secret: giữ secret_env (TÊN biến env) nếu có; else giữ secret inline nếu có; else
-    tự suy secret_env = '<ROLE>_PW' (người dùng set biến env đó).
+  - secret: mật khẩu inline; chưa khai -> "" (rỗng, cần điền qua skill trước khi login).
   - dedupe theo (role, username); sắp theo rank giảm dần.
 """
 from __future__ import annotations
@@ -22,7 +24,6 @@ import re
 _ALIASES = {
     "username": ("username", "user", "email", "login", "account", "user_name"),
     "secret": ("secret", "password", "pass", "pwd", "pw"),
-    "secret_env": ("secret_env", "password_env", "pass_env", "secret_var", "env"),
     "role": ("role", "type", "group", "kind"),
     "rank": ("rank", "level", "priority", "tier"),
 }
@@ -94,17 +95,9 @@ def normalize_account(raw) -> dict:
         raise ValueError("Account thiếu %s: %r" % (" & ".join(missing), raw))
 
     role = str(role).strip().lower()
-    acc = {"role": role, "rank": rank_for(role, _pick(raw, "rank")),
-           "username": str(username).strip()}
-    env = _pick(raw, "secret_env")
-    secret = _pick(raw, "secret")
-    if env:
-        acc["secret_env"] = str(env).strip()
-    elif secret:
-        acc["secret"] = str(secret)
-    else:
-        acc["secret_env"] = "%s_PW" % re.sub(r"[^A-Z0-9]+", "_", role.upper()).strip("_")
-    return acc
+    secret = _pick(raw, "secret")           # CHỈ mật khẩu inline; rỗng -> cần điền sau
+    return {"role": role, "rank": rank_for(role, _pick(raw, "rank")),
+            "username": str(username).strip(), "secret": str(secret) if secret else ""}
 
 
 def normalize_accounts(raw_items, base_url: str | None = None) -> dict:

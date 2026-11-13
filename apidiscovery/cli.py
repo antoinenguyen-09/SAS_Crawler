@@ -1,12 +1,11 @@
-"""CLI: chạy agent để crawl một URL với danh sách account/role cho trước.
+"""CLI helper: dựng nền một lần chạy (config + workspace + manifest) + xử lý account.
 
-Trạng thái: CLI dựng nền cho một lần chạy (config + workspace + manifest).
-Pipeline discovery thật do AI điều phối theo skill (.claude/skills/api-discovery)
-— các bước login/harvest/probe/seed/report chạy bằng script trong skill folders.
+Đây là thư viện dùng chung; entry của skill là `.claude/skills/apidiscovery/setup.py`
+(gọi khi gõ /apidiscovery). `python -m apidiscovery` chỉ là alias tùy chọn.
 
-Secret: KHÔNG lưu plaintext vào config/manifest. Dùng `secret_env` (tên biến môi
-trường) cho mật khẩu thật; `secret` inline chỉ để demo và được tham chiếu là
-'inline' (giá trị thật resolve ở bước login — script skill `session`).
+Secret: mật khẩu khai INLINE ở field `secret` của account (KHÔNG dùng biến môi trường).
+Model/manifest KHÔNG giữ plaintext — `secret_ref` luôn là 'inline'; mật khẩu thật nằm
+trong `runs/<slug>/accounts.json` (đã gitignore) và chỉ dùng ở bước login (skill `session`).
 """
 
 from __future__ import annotations
@@ -26,16 +25,13 @@ def build_config(
 ) -> RunConfig:
     """Dựng RunConfig từ url + danh sách account dict. Hàm thuần (dễ test).
 
-    Mỗi account: {role, rank?, username, secret? | secret_env?}.
+    Mỗi account: {role, rank?, username, secret}. Mật khẩu CHỈ inline; model KHÔNG
+    giữ plaintext -> secret_ref luôn là 'inline' (manifest redact, không lộ mật khẩu).
     """
     account_inputs: list[AccountInput] = []
     for a in accounts:
         role = Role(name=a["role"], rank=a.get("rank", 0))
-        if a.get("secret_env"):
-            secret_ref = "env:%s" % a["secret_env"]
-        else:
-            secret_ref = "inline"  # KHÔNG lưu plaintext trong model
-        cred = Credential(username=a["username"], secret_ref=secret_ref)
+        cred = Credential(username=a["username"], secret_ref="inline")
         account_inputs.append(AccountInput(role=role, credential=cred))
     return RunConfig(base_url=base_url, accounts=account_inputs, output_root=output_root)
 
@@ -64,18 +60,16 @@ def load_accounts_file(path: str) -> tuple[str, list[dict]]:
 def accounts_template(base_url: str) -> dict:
     """Template accounts.json cho người dùng điền (lưu trong folder target).
 
-    secret_env = TÊN biến môi trường chứa mật khẩu (KHÔNG ghi mật khẩu vào file).
+    Mật khẩu khai INLINE ở field `secret` (file nằm trong runs/ đã gitignore).
     """
     return {
-        "_huong_dan": "Điền account thật rồi chạy lại /apidiscovery. MẬT KHẨU có 2 cách "
-                      "(dùng MỘT cho mỗi account): (1) 'secret' = mật khẩu THẲNG trong file "
-                      "(tiện; file nằm trong runs/ đã gitignore nên KHÔNG lên git); "
-                      "(2) 'secret_env' = TÊN biến môi trường (an toàn hơn, không ghi mật "
-                      "khẩu xuống đĩa).",
+        "_huong_dan": "Điền account thật rồi chạy lại /apidiscovery. Mật khẩu khai THẲNG "
+                      "ở 'secret' (inline). File nằm trong runs/ đã gitignore nên mật khẩu "
+                      "KHÔNG lên git; manifest cũng redact.",
         "base_url": base_url,
         "accounts": [
-            {"role": "admin", "rank": 3, "username": "admin@example.com", "secret": "mat-khau-cua-admin"},
-            {"role": "user", "rank": 1, "username": "user@example.com", "secret_env": "USER_PW"},
+            {"role": "admin", "rank": 3, "username": "admin@example.com", "secret": "mat-khau-admin"},
+            {"role": "user", "rank": 1, "username": "user@example.com", "secret": "mat-khau-user"},
         ],
     }
 
@@ -129,12 +123,11 @@ def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str,
     _write_accounts(path, accounts_template(base_url))
     print("NEED_ACCOUNTS:", str(path))
     print("Chưa có account cho target này. Đã tạo template ở đường dẫn trên.")
-    print("-> Cách 1: mở file điền role/username + mật khẩu. Mật khẩu: 'secret' (thẳng")
-    print("   trong file — file trong runs/ đã gitignore) HOẶC 'secret_env' (tên biến env).")
-    print("-> Cách 2: khai báo nhanh (mật khẩu đi thẳng vào file), vd:")
+    print("-> Cách 1: mở file điền role/username/secret (mật khẩu thẳng trong 'secret').")
+    print("-> Cách 2: khai báo nhanh qua skill, vd:")
     print("     python .claude/skills/apidiscovery/setup.py --url %s \\" % (base_url or "<URL>"))
     print("        --add-account \"admin:admin@site.com:matkhau\" --add-account \"user:u@site.com:pw\"")
-    print("   (tự chuẩn hoá; bỏ phần mật khẩu -> dùng env <ROLE>_PW).")
+    print("   (mật khẩu đi thẳng vào file runs/<slug>/accounts.json — đã gitignore).")
     raise SystemExit(2)
 
 

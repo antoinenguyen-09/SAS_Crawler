@@ -13,7 +13,8 @@ Python (toán) + script skill (I/O). Chạy VÒNG LẶP tới khi bão hoà, dù
 2. **Mutating?** Các bước GỌI/GHI (`request-synthesizer`, `seeding`, DELETE,
    `guess --active`) **ĐỔI dữ liệu**. Chỉ chạy trên **sandbox (reset được)** hoặc target
    được phép + có hạn chế. Nếu chỉ được phép đọc → bỏ qua các bước mutating, báo rõ.
-3. **Secret:** mật khẩu qua biến môi trường (`secret_env`); KHÔNG log token/secret.
+3. **Secret:** mật khẩu khai inline (`secret`) trong `runs/<slug>/accounts.json` (đã
+   gitignore); KHÔNG log token/secret ra ngoài.
 
 ## Bản đồ KÊNH discovery (chọn đúng theo ngữ cảnh)
 | Kênh | Tìm được gì | Mutating? | Khi nào |
@@ -48,15 +49,16 @@ người dùng** khai báo account. Có 2 cách (CLI tự CHUẨN HOÁ về đú
   `role:username[:secret]` hoặc `role=username`; thiếu secret → dùng env `<ROLE>_PW`:
   ```bash
   python .claude/skills/apidiscovery/setup.py --url <BASE_URL> \
-    --add-account "admin:admin@site.com" --add-account "manager:m@site.com" \
-    --add-account "analyst:a@site.com"
+    --add-account "admin:admin@site.com:matkhau" --add-account "manager:m@site.com:pw" \
+    --add-account "analyst:a@site.com:pw"
   ```
+  (mật khẩu sau dấu `:` thứ hai → field `secret` trong file; thiếu → `secret` rỗng, hỏi lại)
   CLI tự: suy `rank` theo tên role (admin>manager>user), nhận field linh hoạt
   (user/email/password…), dedupe, ghi `runs/<slug>/accounts.json` ĐÚNG schema.
 - **Hoặc** mở file template `<path>` điền tay rồi chạy lại bước 0.
 
-Secret: ưu tiên biến môi trường (`secret_env`); đặt trước khi login, vd
-`export ADMIN_PW=...`. ĐỪNG crawl ẩn danh nếu người dùng muốn đa-role — chờ họ khai báo.
+Mật khẩu khai INLINE ở field `secret` (vào file `runs/<slug>/accounts.json` đã gitignore)
+— KHÔNG dùng biến môi trường. ĐỪNG crawl ẩn danh nếu người dùng muốn đa-role — chờ họ khai báo.
 
 Khi đã có account → `RUN_DIR` = `runs/<slug>/<ngày_giờ>/`; mọi tool ghi vào đó.
 `recipe.json` cho login (mẫu `recipe.example.json`). (Truyền `--accounts <file>` chỉ khi
@@ -69,9 +71,8 @@ state + action lifecycle. (skill `app-analyzer`) → **GHI `app_model.json`** b�
 (mỗi sub-skill phán đoán đều xuất artifact riêng vào RUN_DIR để kiểm soát).
 
 ## 2. session — login mọi role
-Đọc `runs/<slug>/accounts.json`. Với mỗi account chạy `session.py` — mật khẩu lấy theo
-account: có `secret` (trong file) → `--secret "<pw>"`; có `secret_env` → export rồi
-`--secret-env <ENV>` (xem skill `session`).
+Đọc `runs/<slug>/accounts.json`. Với mỗi account chạy `session.py` truyền
+`--secret "<mật_khẩu>"` (mật khẩu inline trong file; xem skill `session`).
 `requires_2fa`/không token → role đó cần browser-login (ghi GAP, tiếp role khác).
 
 ## 3. Discovery đa kênh — chạy HẾT (không kênh nào đủ một mình)

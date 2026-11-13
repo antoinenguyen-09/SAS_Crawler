@@ -9,20 +9,15 @@ Lấy phiên của mỗi role → lưu `runs/<slug>/<stamp>/sessions/<role>.json
 cookie jar/token riêng (cô lập).
 
 ## Chạy
-Đọc account từ `runs/<slug>/accounts.json`. MẬT KHẨU lấy theo account:
-- account có **`secret`** (mật khẩu thẳng trong file) → truyền `--secret "<mật_khẩu>"`.
-- account có **`secret_env`** (tên biến env) → `export <ENV>=...` trước, rồi `--secret-env <ENV>`.
+Đọc account từ `runs/<slug>/accounts.json`. Mật khẩu khai INLINE ở field `secret`
+(không dùng biến môi trường) → truyền thẳng `--secret "<mật_khẩu>"`:
 ```bash
-# (a) mật khẩu trong file:
 python .claude/skills/session/session.py --run-dir "$RUN_DIR" --base-url <URL> \
   --role <ROLE> --username <USER> --secret "<MẬT_KHẨU>" --recipe-file "$RUN_DIR/../recipe.json"
-# (b) mật khẩu qua biến env:
-python .claude/skills/session/session.py --run-dir "$RUN_DIR" --base-url <URL> \
-  --role <ROLE> --username <USER> --secret-env <ENV_VAR> --recipe-file "$RUN_DIR/../recipe.json"
 ```
 `recipe.json`: `{path, method, body:{email:"{username}",password:"{secret}"}, token_json_path}`.
-**An toàn:** `--secret` nằm trên dòng lệnh → tránh để lộ lịch sử shell nếu target thật;
-`secret_env` an toàn hơn. Session token lưu trong `runs/` (gitignore) — không lên git.
+**An toàn:** mật khẩu + session token chỉ nằm trong `runs/` (đã gitignore) — không lên git;
+manifest redact. Trên target thật, cân nhắc lịch sử shell khi truyền `--secret`.
 
 ## Phán đoán (việc của BẠN)
 - Login trả `requires_2fa` / không có token → role đó cần **browser-login** (SSO/MFA/CSRF);

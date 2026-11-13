@@ -18,14 +18,16 @@ def test_rank_inferred_from_role_name():
     assert acc.rank_for("weird", explicit=5) == 5      # explicit thắng
 
 
-def test_secret_env_derived_when_missing():
+def test_secret_empty_when_missing():
+    # Không khai mật khẩu -> secret rỗng (điền sau qua skill); KHÔNG có secret_env.
     a = acc.normalize_account({"role": "manager", "username": "m@x.com"})
-    assert a["secret_env"] == "MANAGER_PW" and "secret" not in a
+    assert a["secret"] == "" and "secret_env" not in a
 
 
-def test_secret_env_kept_over_inline():
+def test_secret_env_input_ignored():
+    # 'secret_env' không còn là field hợp lệ -> bị bỏ qua, secret rỗng.
     a = acc.normalize_account({"role": "u", "username": "u@x", "secret_env": "MY_PW"})
-    assert a["secret_env"] == "MY_PW" and "secret" not in a
+    assert a["secret"] == "" and "secret_env" not in a
 
 
 def test_parse_account_line_forms():
@@ -44,7 +46,7 @@ def test_missing_fields_raise():
 def test_normalize_accounts_dedupe_and_sort():
     out = acc.normalize_accounts([
         "analyst:low@x.com",
-        {"role": "admin", "username": "a@x.com", "secret_env": "ADMIN_PW"},
+        {"role": "admin", "username": "a@x.com", "secret": "admin123"},
         "analyst:low@x.com",                   # trùng -> loại
     ], base_url="http://x")
     assert out["base_url"] == "http://x"
@@ -60,7 +62,7 @@ def test_order_fallback_rank_for_unknown_roles():
 
 def test_merge_accounts_adds_new():
     existing = {"base_url": "http://x",
-                "accounts": [{"role": "admin", "rank": 3, "username": "a@x", "secret_env": "ADMIN_PW"}]}
+                "accounts": [{"role": "admin", "rank": 3, "username": "a@x", "secret": "admin123"}]}
     out = acc.merge_accounts(existing, ["user:u@x.com"])
     roles = {a["role"] for a in out["accounts"]}
     assert roles == {"admin", "user"} and out["base_url"] == "http://x"
