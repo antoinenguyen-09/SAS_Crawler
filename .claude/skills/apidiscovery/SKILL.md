@@ -36,33 +36,35 @@ Python (toán) + script skill (I/O). Chạy VÒNG LẶP tới khi bão hoà, dù
   "sẽ bỏ lỡ phần sau đăng nhập".
 - **An toàn:** target phải được phép kiểm thử. Nếu không chắc → HỎI trước khi chạy.
 
-## 0. Chuẩn bị + lấy account theo target
-Chạy script bootstrap CO-LOCATED của skill (dựng run-dir + định vị
-`runs/<slug>/accounts.json`):
+## 0. Chuẩn bị + lấy account — ⛔ CỔNG CHẶN (không được bỏ qua)
+Đây là bước BẮT BUỘC ĐẦU TIÊN mỗi lần chạy. **TUYỆT ĐỐI KHÔNG** nhảy sang bước 1+,
+**KHÔNG** tái dùng session/run-dir của lần chạy trước, **KHÔNG** crawl ẩn danh để "đỡ
+phải hỏi". Mỗi `/apidiscovery` = một run-dir MỚI + login MỚI → cần account.
+
+**B0.1 — Chạy bootstrap:**
 ```bash
 OUT=$(python .claude/skills/apidiscovery/setup.py --url <BASE_URL>)
 RUN_DIR=$(echo "$OUT" | sed -n 's/^Run folder *: //p')
 ```
-**Nếu output có dòng `NEED_ACCOUNTS: <path>`** → chưa có account. DỪNG LẠI và **HỎI
-người dùng** khai báo account. Có 2 cách (CLI tự CHUẨN HOÁ về đúng định dạng):
-- **Khai báo nhanh** (khuyến nghị khi hỏi xong) — mỗi role một `--add-account`, kiểu lỏng
-  `role:username[:secret]` hoặc `role=username`; thiếu secret → dùng env `<ROLE>_PW`:
-  ```bash
-  python .claude/skills/apidiscovery/setup.py --url <BASE_URL> \
-    --add-account "admin:admin@site.com:matkhau" --add-account "manager:m@site.com:pw" \
-    --add-account "analyst:a@site.com:pw"
-  ```
-  (mật khẩu sau dấu `:` thứ hai → field `secret` trong file; thiếu → `secret` rỗng, hỏi lại)
-  CLI tự: suy `rank` theo tên role (admin>manager>user), nhận field linh hoạt
-  (user/email/password…), dedupe, ghi `runs/<slug>/accounts.json` ĐÚNG schema.
-- **Hoặc** mở file template `<path>` điền tay rồi chạy lại bước 0.
 
-Mật khẩu khai INLINE ở field `secret` (vào file `runs/<slug>/accounts.json` đã gitignore)
-— KHÔNG dùng biến môi trường. ĐỪNG crawl ẩn danh nếu người dùng muốn đa-role — chờ họ khai báo.
+**B0.2 — Nếu output có `NEED_ACCOUNTS: <path>`** (chưa có account):
+→ **DỪNG NGAY. HỎI NGƯỜI DÙNG** (dùng câu hỏi trực tiếp) các role + username + mật khẩu.
+   KHÔNG tự bịa, KHÔNG dùng account demo, KHÔNG tiếp tục khi chưa có câu trả lời.
+→ Nhận được thông tin → khai báo bằng `--add-account` (tự chuẩn hoá về đúng schema):
+```bash
+python .claude/skills/apidiscovery/setup.py --url <BASE_URL> \
+  --add-account "admin:admin@site.com:matkhau" --add-account "manager:m@site.com:pw" \
+  --add-account "analyst:a@site.com:pw"
+```
+   `role:username:password` (mật khẩu INLINE vào `secret`; bỏ password → `secret` rỗng,
+   phải hỏi lại). CLI tự suy `rank` theo tên role, nhận field linh hoạt, dedupe.
+   (Hoặc người dùng tự mở file template `<path>` điền tay rồi chạy lại B0.1.)
 
-Khi đã có account → `RUN_DIR` = `runs/<slug>/<ngày_giờ>/`; mọi tool ghi vào đó.
-`recipe.json` cho login (mẫu `recipe.example.json`). (Truyền `--accounts <file>` chỉ khi
-cần dùng file ở nơi khác — cũng được chuẩn hoá khi nạp.)
+**B0.3 — Chỉ khi setup in `Run folder : <RUN_DIR>`** (đã có ≥1 account hợp lệ) mới được
+sang bước 1. Nếu account có `secret` rỗng → coi như chưa đủ, hỏi tiếp mật khẩu.
+
+Mật khẩu khai INLINE ở `secret` trong `runs/<slug>/accounts.json` (đã gitignore) — KHÔNG
+dùng biến môi trường. `recipe.json` cho login (mẫu `recipe.example.json`).
 
 ## 1. app-analyzer — hiểu app (prior)
 Xem trang chủ + menu → tóm tắt app làm gì, đoán **entity** (User/Order/Document…) +

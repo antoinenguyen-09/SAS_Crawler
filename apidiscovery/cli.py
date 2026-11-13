@@ -79,6 +79,18 @@ def _write_accounts(path, data: dict) -> None:
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
+def _finalize_accounts(base_url: str, accounts: list[dict], path) -> tuple[str, list[dict]]:
+    """Cổng chặn: account phải đủ MẬT KHẨU. Role nào `secret` rỗng -> NEED_ACCOUNTS + exit(2)."""
+    missing = [a["role"] for a in accounts if not a.get("secret")]
+    if missing:
+        print("NEED_ACCOUNTS:", str(path))
+        print("Role CHƯA có mật khẩu (field 'secret' rỗng): %s" % ", ".join(missing))
+        print("-> Khai báo mật khẩu: --add-account \"<role>:<username>:<password>\"")
+        print("   hoặc điền 'secret' trực tiếp trong file rồi chạy lại.")
+        raise SystemExit(2)
+    return base_url or "", accounts
+
+
 def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str,
                     add_accounts: list | None = None) -> tuple[str, list[dict]]:
     """Định vị + CHUẨN HOÁ accounts THEO TARGET; cho phép khai báo thêm; nếu chưa có -> hỏi.
@@ -96,7 +108,7 @@ def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str,
     if accounts_arg:                                   # file tường minh -> chuẩn hoá luôn
         file_url, items = load_accounts_file(accounts_arg)
         norm = acc.normalize_accounts(items, base_url or file_url)
-        return norm["base_url"] or "", norm["accounts"]
+        return _finalize_accounts(norm["base_url"], norm["accounts"], accounts_arg)
 
     path = accounts_path_for(base_url, output_root)
     existing = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -109,7 +121,7 @@ def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str,
         _write_accounts(path, merged)
         print("Accounts   :", str(path), "(+%d khai báo, tổng %d role)"
               % (len(add_accounts), len(merged["accounts"])))
-        return merged["base_url"] or "", merged["accounts"]
+        return _finalize_accounts(merged["base_url"], merged["accounts"], path)
 
     if real_existing.get("accounts"):                  # đã điền -> chuẩn hoá (tự sửa định dạng lỏng)
         norm = acc.normalize_accounts(real_existing["accounts"],
@@ -117,7 +129,7 @@ def ensure_accounts(base_url: str, accounts_arg: str | None, output_root: str,
         if norm["accounts"] != real_existing["accounts"]:   # file lỏng -> ghi lại bản chuẩn
             _write_accounts(path, norm)
         print("Accounts   :", str(path), "(%d role)" % len(norm["accounts"]))
-        return norm["base_url"] or "", norm["accounts"]
+        return _finalize_accounts(norm["base_url"], norm["accounts"], path)
 
     # Chưa có account cho target này (hoặc mới chỉ có template) -> yêu cầu điền/khai báo.
     _write_accounts(path, accounts_template(base_url))

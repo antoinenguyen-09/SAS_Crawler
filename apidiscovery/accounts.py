@@ -101,15 +101,25 @@ def normalize_account(raw) -> dict:
 
 
 def normalize_accounts(raw_items, base_url: str | None = None) -> dict:
-    """Danh sách account thô (dict|str) -> {base_url, accounts:[chuẩn]} đã dedupe + gán rank."""
-    seen, accounts = set(), []
+    """Danh sách account thô (dict|str) -> {base_url, accounts:[chuẩn]} đã dedupe + gán rank.
+
+    Trùng (role, username): KHAI BÁO SAU ghi đè — secret mới (non-empty) và rank explicit
+    thắng. Nhờ vậy khai lại account để BỔ SUNG mật khẩu sẽ cập nhật đúng.
+    """
+    by_key, order = {}, []
     for it in raw_items or []:
         acc = normalize_account(it)
         key = (acc["role"], acc["username"].lower())
-        if key in seen:
-            continue
-        seen.add(key)
-        accounts.append(acc)
+        if key in by_key:
+            prev = by_key[key]
+            if acc["secret"]:
+                prev["secret"] = acc["secret"]       # mật khẩu mới ghi đè
+            if acc["rank"] is not None:
+                prev["rank"] = acc["rank"]
+        else:
+            by_key[key] = acc
+            order.append(key)
+    accounts = [by_key[k] for k in order]
     if not accounts:
         raise ValueError("Không có account hợp lệ nào.")
     # Gán rank cho account chưa có (theo thứ tự khai báo: khai báo trước = cao hơn).

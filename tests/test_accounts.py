@@ -60,6 +60,18 @@ def test_order_fallback_rank_for_unknown_roles():
     assert ranks["foo"] > ranks["bar"]         # khai báo trước = rank cao hơn
 
 
+def test_redeclare_same_account_updates_secret():
+    # Khai lại cùng (role, username) có mật khẩu -> cập nhật secret (không giữ bản rỗng).
+    out = acc.normalize_accounts(["admin:a@x.com", "admin:a@x.com:pw123"])
+    assert len(out["accounts"]) == 1
+    assert out["accounts"][0]["secret"] == "pw123"
+
+
+def test_declared_without_password_has_empty_secret():
+    out = acc.normalize_accounts(["admin:a@x.com"])
+    assert out["accounts"][0]["secret"] == ""      # -> cổng chặn sẽ hỏi mật khẩu
+
+
 def test_merge_accounts_adds_new():
     existing = {"base_url": "http://x",
                 "accounts": [{"role": "admin", "rank": 3, "username": "a@x", "secret": "admin123"}]}
