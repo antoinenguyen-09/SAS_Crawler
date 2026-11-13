@@ -13,11 +13,22 @@ python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url
 ```
 Script sinh ứng viên ĐÃ XẾP HẠNG từ endpoint đã thấy (đổi version /v1 /v2, namespace
 /internal /admin /ops, ops-scoped hai tầng /ops/admin/* /ops/manager/*, ops /health
-/metrics /usage, sibling /export /schedules /usage…) + wordlist global. Probe GET có
-ngân sách. Hit (non-404) → endpoints.json (channel pattern_llm). CŨNG re-probe endpoint
-introspection-only để xác nhận BLACK-BOX (gắn pattern_llm nếu sống).
-Pass GET thu hồi ~12-15 endpoint ẩn GET (`/api/v1/*`, `/api/v2/*`, `/api/billing/usage`,
-`/api/ops/admin/live-metrics`…) mà không cần openapi.
+/metrics /usage, sibling /export /schedules /usage…) + wordlist global. Hit → endpoints.json
+(channel pattern_llm). CŨNG re-probe endpoint introspection-only để xác nhận BLACK-BOX.
+
+**Verdict theo DẤU VÂN TAY (A1/A2/A3):** script tự thu 2 baseline GET + 2 baseline POST
+tới path RÁC → mọi ứng viên qua `probing.api_get_verdict/api_post_verdict`: catch-all
+HTML (SSR/SPA) → loại; lỗi generic 400/500 (app error-sloppy) → `unknown` (KHÔNG ghi);
+chỉ JSON/405/401/… → ghi. Nhờ vậy không nhồi endpoint GIẢ vào ledger.
+
+**Candidates-file (AI ĐỀ XUẤT, Python ra VERDICT — C1):** AI chỉ VIẾT file ứng viên, KHÔNG
+tự probe (0 request từ AI; tránh WAF; mọi verdict có test):
+```bash
+python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url <URL> \
+  --role admin --candidates-file /abs/path/ai_candidates.txt   # dòng 'GET /path' | 'POST /path'
+```
+Dùng đường dẫn TUYỆT ĐỐI (relative fail im lặng là bug). POST trong file cần `--active`.
+Hit gắn `source_note=guess[file:<name>]` để quy nguồn.
 
 ## ACTIVE method-probe — discover endpoint POST-only (MUTATING, opt-in)
 ```bash

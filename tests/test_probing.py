@@ -60,6 +60,13 @@ def test_api_post_verdict_all_conventions():
     assert probing.api_post_verdict(401, "application/json", 30, []) == "api"   # webhook secret = real
 
 
+def test_methods_from_allow():
+    assert probing.methods_from_allow("GET, POST, DELETE") == {"GET", "POST", "DELETE"}
+    assert probing.methods_from_allow("GET, HEAD, OPTIONS") == {"GET"}   # bỏ HEAD/OPTIONS
+    assert probing.methods_from_allow("") == set()
+    assert probing.methods_from_allow(None) == set()
+
+
 def test_is_mutated_only_2xx_write():
     assert probing.is_mutated("POST", 200) is True
     assert probing.is_mutated("DELETE", 204) is True

@@ -108,6 +108,16 @@ def api_post_verdict(status, content_type, body_len, baselines=()) -> str:
     return "unknown"
 
 
+def methods_from_allow(allow_header) -> set:
+    """Parse header `Allow: GET, POST, DELETE` -> tập method (chữ hoa). {} nếu rỗng.
+
+    405/OPTIONS trả Allow = router TỰ KHAI method hợp lệ của path -> liệt kê PUT/PATCH/
+    DELETE mà KHÔNG phải gọi (không phá huỷ). HEAD/OPTIONS bỏ (không phải API thật).
+    """
+    out = {m.strip().upper() for m in (allow_header or "").split(",") if m.strip()}
+    return out - {"HEAD", "OPTIONS"}
+
+
 def is_mutated(method: str, status: int | None) -> bool:
     """Ước lượng THẬN TRỌNG: lời gọi này có khả năng ĐÃ đổi dữ liệu không?
 

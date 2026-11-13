@@ -13,6 +13,15 @@ của ObservationTable (reporter dựng).
 python .claude/skills/authz-matrix/probe.py --run-dir "$RUN_DIR" --base-url <URL> --roles admin,manager,analyst
 ```
 
+## Liệt kê METHOD ẩn (PUT/PATCH/DELETE) — method_oracle (D3/A4)
+Framework thường KHAI method hợp lệ qua header `Allow` (khi OPTIONS/method sai). Đọc header
+= enumerate method mà KHÔNG gọi (an toàn). Có baseline A4 (trừ Allow mà path RÁC cũng trả):
+```bash
+MSYS_NO_PATHCONV=1 python .claude/skills/authz-matrix/method_oracle.py --run-dir "$RUN_DIR" --base-url <URL> --role admin
+```
+Method mới → endpoints.json (`source_note=method-oracle:allow`). App KHÔNG trả Allow (vd trả
+405 trơn) → kênh này mỏng, +0 (đúng, không phải lỗi) — dựa vào `guess --active` thay thế.
+
 ## Phán đoán (việc của BẠN)
 - **precond_fail vs denied**: 409/"chưa thanh toán" là **precondition**, không phải thiếu
   quyền (§4.2) → giao skill `error-mining` + `seeding`. Đừng ghi nhầm vào ma trận.

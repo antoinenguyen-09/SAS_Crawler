@@ -134,7 +134,37 @@ def _global_wordlist():
         return []
 
 
-def run_guess(run_dir, base_url, role, budget=240, active=False):
+def parse_candidates(text):
+    """Dòng 'METHOD /path' hoặc '/path' (mặc định GET) -> [(method, path)]. Bỏ dòng #/rỗng."""
+    out = []
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split()
+        method, path = ("GET", parts[0]) if len(parts) == 1 else (parts[0].upper(), parts[1])
+        if path.startswith("/"):
+            out.append((method, path))
+    return out
+
+
+def _load_candidate_files(files):
+    """Đọc candidate-file (AI ĐỀ XUẤT, Python ra verdict). KHÔNG im lặng khi lỗi/rỗng (C2)."""
+    out = []
+    for f in files or []:
+        try:
+            text = pathlib.Path(f).read_text(encoding="utf-8")
+        except Exception as e:
+            print("[CẢNH BÁO] candidates-file không đọc được: %s (%s)" % (f, e), file=sys.stderr)
+            continue
+        got = parse_candidates(text)
+        if not got:
+            print("[CẢNH BÁO] candidates-file rỗng/không path hợp lệ: %s" % f, file=sys.stderr)
+        out.append((pathlib.Path(f).name, got))
+    return out
+
+
+def run_guess(run_dir, base_url, role, budget=240, active=False, candidates_files=()):
     import httpx
 
     store = RunStore(run_dir)
@@ -159,10 +189,13 @@ def run_guess(run_dir, base_url, role, budget=240, active=False):
     added = [0]
     backoff = [0]
 
-    def _record(record_path, template_path, sc, method="GET"):
-        """Ghi hit: lưu endpoint theo TEMPLATE (có {id}) + ĐÚNG method để probe sau dùng."""
-        note = "guess:%s:%d" % (method, sc)
-        hits.append({"method": method, "path": record_path, "status": sc})
+    def _record(record_path, template_path, sc, method="GET", tag=None):
+        """Ghi hit: lưu endpoint theo TEMPLATE (có {id}) + ĐÚNG method để probe sau dùng.
+
+        tag (source_note) để quy nguồn — vd 'guess[file:<name>]' cho candidate do AI đề xuất.
+        """
+        note = tag or ("guess:%s:%d" % (method, sc))
+        hits.append({"method": method, "path": record_path, "status": sc, "via": tag or "gen"})
         url = urljoin(base_url.rstrip("/") + "/", template_path.lstrip("/"))
         try:
             mm = Method(method)
@@ -196,6 +229,42 @@ def run_guess(run_dir, base_url, role, budget=240, active=False):
             rb = _get("/api/zz-baseline-%d" % random.randint(10 ** 6, 10 ** 7))
             if rb:
                 get_base.append(probing.make_fingerprint(*rb))
+
+        def _post(concrete):
+            """POST {} -> (status, ct, body_len); None nếu lỗi/429."""
+            try:
+                r = c.post(urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")),
+                           headers=H, json={})
+            except Exception:
+                return None
+            if r.status_code == 429:
+                backoff[0] += 1
+                return None
+            return (r.status_code, r.headers.get("content-type", ""), len(r.content))
+
+        cand_files = _load_candidate_files(candidates_files)
+        cand_has_post = any(m != "GET" for _n, items in cand_files for m, _p in items)
+        post_base = []
+        if active or cand_has_post:          # POST tới path RÁC là vô hại (không có route)
+            for _ in range(2):
+                rb = _post("/api/zz-baseline-%d" % random.randint(10 ** 6, 10 ** 7))
+                if rb:
+                    post_base.append(probing.make_fingerprint(*rb))
+
+        # (0) CANDIDATES-FILE — AI ĐỀ XUẤT, Python RA VERDICT (C1). POST cần --active.
+        for fname, items in cand_files:
+            tag = "guess[file:%s]" % fname
+            for m, path in items:
+                if backoff[0] >= 3:
+                    break
+                if m == "GET":
+                    pr = _get(path)
+                    if probing.api_get_verdict(*(pr or (None, "", 0)), baselines=get_base) == "api":
+                        _record(path, path, pr[0], tag=tag)
+                elif active:                 # POST/PUT/… MUTATING -> chỉ khi được phép
+                    pr = _post(path)
+                    if probing.api_post_verdict(*(pr or (None, "", 0)), baselines=post_base) == "api":
+                        _record(path, path, pr[0], method=m, tag=tag)
 
         # (1) Ứng viên mức collection (đã xếp hạng) — verdict theo vân tay.
         for path in cands[:budget]:
@@ -243,23 +312,6 @@ def run_guess(run_dir, base_url, role, budget=240, active=False):
         #     để discover endpoint POST-only (action động, cron/webhooks/internal ẩn) mà
         #     GET không lộ. CẢNH BÁO: POST có thể gây side-effect (submit, cron chạy job).
         if active:
-            def _post(concrete):
-                """POST {} -> (status, ct, body_len); None nếu lỗi/429."""
-                try:
-                    r = c.post(urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")),
-                               headers=H, json={})
-                except Exception:
-                    return None
-                if r.status_code == 429:
-                    backoff[0] += 1
-                    return None
-                return (r.status_code, r.headers.get("content-type", ""), len(r.content))
-            # BASELINE POST tới path rác -> vân tay 'POST không tồn tại' (A2/A3 cho mọi app).
-            post_base = []
-            for _ in range(2):
-                rb = _post("/api/zz-baseline-%d" % random.randint(10 ** 6, 10 ** 7))
-                if rb:
-                    post_base.append(probing.make_fingerprint(*rb))
             # (3a) action POST trên bản ghi thật: /api/<res>/{id}/<action>.
             for res, ids in pool.items():
                 if backoff[0] >= 3 or not ids:
@@ -307,11 +359,16 @@ def main(argv=None):
                    help="ACTIVE method-probe: POST ứng viên để discover endpoint POST-only "
                         "(action động, cron/webhooks/internal ẩn). MUTATING — chỉ dùng trên "
                         "sandbox/target ĐƯỢC PHÉP (có thể chạy job, đổi state).")
+    p.add_argument("--candidates-file", action="append", default=[], metavar="PATH",
+                   help="File ứng viên do AI ĐỀ XUẤT (dòng 'GET /path' hoặc 'POST /path'); "
+                        "Python ra verdict (AI không tự probe). Dùng đường dẫn TUYỆT ĐỐI. "
+                        "POST cần --active.")
     a = p.parse_args(argv)
     if a.active:
         print("[CẢNH BÁO] --active: sẽ POST để dò endpoint POST-only -> CÓ THỂ gây side-effect "
               "(submit/approve/cron). Chỉ chạy trên sandbox hoặc target được phép.")
-    s = run_guess(a.run_dir, a.base_url, a.role, a.budget, active=a.active)
+    s = run_guess(a.run_dir, a.base_url, a.role, a.budget, active=a.active,
+                  candidates_files=a.candidates_file)
     print("guess: thử %d ứng viên -> %d hit (tồn tại), %d miss (404), +%d endpoint mới "
           "-> guess_output.json + guess_candidates.json"
           % (s["tried"], s["hits"], s["misses"], s["added"]))

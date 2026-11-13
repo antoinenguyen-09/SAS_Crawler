@@ -31,5 +31,15 @@ def test_candidates_merges_global_wordlist():
     assert "/api/health" in c and "/api/audit" in c
 
 
+def test_parse_candidates_methods_and_comments():
+    text = "GET /api/users\n/api/orders\nPOST /api/orders/{id}/ship\n# comment\n\nbad line no slash"
+    got = guess.parse_candidates(text)
+    assert ("GET", "/api/users") in got
+    assert ("GET", "/api/orders") in got          # mặc định GET
+    assert ("POST", "/api/orders/{id}/ship") in got
+    assert all(p.startswith("/") for _m, p in got)   # bỏ dòng không có path
+    assert len(got) == 3
+
+
 def test_roots_skips_id_segments():
     assert guess._roots({("GET", "/api/{id}/x"), ("GET", "/api/orders")}) == {"orders"}
