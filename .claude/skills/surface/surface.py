@@ -31,9 +31,14 @@ from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
 
 _MOUNTS = ["/api", "/api/v1", "/api/v2", "/api/v3", "/api/rest", "/api/mobile",
-           "/api/internal", "/api/public", "/rest", "/v1", "/v2", "/graphql", "/"]
+           "/api/internal", "/api/public", "/rest", "/v1", "/v2", "/graphql", "/",
+           # Mount site-prefixed (OpenEMR & app PHP đa-site): API nằm dưới /apis/<site>/…
+           # — canary trả 401 vẫn tính "api" (verdict) nên mount lộ ra dù cần auth (R4).
+           "/apis", "/apis/default", "/apis/default/api", "/apis/default/fhir",
+           "/apis/default/portal", "/fhir", "/api/fhir"]
 _CANARIES = ["version", "healthz", "health", "status", "ping", "info", "me", "users",
-             "config", "metrics", "whoami", "session", "openapi.json", "swagger.json"]
+             "config", "metrics", "whoami", "session", "openapi.json", "swagger.json",
+             "patient", "metadata"]            # patient/metadata: canary FHIR/EMR
 _RESOURCES = ["users", "accounts", "projects", "orders", "items", "products", "tasks",
               "documents", "files", "teams", "groups", "roles", "events", "reports",
               "customers", "invoices", "payments", "tickets", "issues", "comments",
@@ -95,10 +100,9 @@ def run(run_dir, base_url, role, budget=220):
             if rb:
                 base.append(probing.make_fingerprint(*rb))
 
-        # (1) MOUNT × CANARY -> mount sống.
+        # (1) MOUNT × CANARY -> mount sống. Lưới BỊ CHẶN (mounts×canaries) và là câu hỏi
+        # cốt lõi "API ở đâu" -> luôn chạy hết, không cắt theo budget (budget dành phase-2).
         for path in mount_grid(_MOUNTS, _CANARIES):
-            if tried >= budget:
-                break
             tried += 1
             pr = _get(path)
             if probing.api_get_verdict(*(pr or (None, "", 0)), baselines=base) == "api":
@@ -109,12 +113,14 @@ def run(run_dir, base_url, role, budget=220):
         if "/api" not in live_mounts:
             live_mounts.append("/api")             # luôn thử /api
 
-        # (2) resource dưới mount sống -> list -> id -> detail.
+        # (2) resource dưới mount sống -> list -> id -> detail. (budget cho phase-2)
+        tried2 = 0
         for mount in live_mounts:
             for res in _RESOURCES:
-                if tried >= budget:
+                if tried2 >= budget:
                     break
                 tried += 1
+                tried2 += 1
                 path = "%s/%s" % (mount.rstrip("/"), res)
                 pr = _get(path)
                 if probing.api_get_verdict(*(pr or (None, "", 0)), baselines=base) != "api":
@@ -146,8 +152,9 @@ def main(argv=None):
     p.add_argument("--run-dir", required=True)
     p.add_argument("--base-url", required=True)
     p.add_argument("--role", default="admin")
+    p.add_argument("--budget", type=int, default=220, help="ngân sách probe phase-2 (resource)")
     a = p.parse_args(argv)
-    run(a.run_dir, a.base_url, a.role)
+    run(a.run_dir, a.base_url, a.role, a.budget)
 
 
 if __name__ == "__main__":

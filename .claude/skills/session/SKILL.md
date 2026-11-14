@@ -78,8 +78,14 @@ probe toàn 401. Lấy **Bearer** qua token endpoint để mọi skill thấy h�
 }
 ```
 `type:"oauth2"` → dùng luôn. grant `password` lấy username/secret từ accounts;
-`client_credentials` chỉ cần client. **client_id/secret**: tạo API client ở admin UI
-hoặc RFC7591 dynamic registration (tuỳ app — việc phán đoán của BẠN).
+`client_credentials` chỉ cần client. **client_id/secret**: tạo API client ở admin UI,
+HOẶC khai `register` (RFC7591) để session.py **tự đăng ký client** rồi mới lấy token:
+```json
+"register": { "path": "/oauth2/default/registration",
+  "body": {"application_type":"private","client_name":"sas-crawler",
+           "redirect_uris":["http://localhost"],"grant_types":["password"],"scope":"openid api:oemr"} }
+```
+Để `client_id` rỗng → đăng ký trước (R2). Registration bị tắt → bật ở admin, hoặc tạo client thủ công.
 
 ## Phán đoán (việc của BẠN)
 - Login trả `requires_2fa`/challenge → `verify`. Form HTML+CSRF / SSO → `browser`.

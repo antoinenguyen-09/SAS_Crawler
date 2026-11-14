@@ -38,20 +38,45 @@ def _verify_2fa(client, base_url, recipe, login_resp):
                                          recipe.get("token_json_path", "access_token")))
 
 
+def _register_client(client, base_url, reg, o):
+    """RFC 7591 Dynamic Client Registration: POST metadata -> nhận client_id/secret.
+
+    App như OpenEMR cần ĐĂNG KÝ client trước khi password-grant. reg = {path, body,
+    client_id_json_path?, client_secret_json_path?}. Gán ngược vào o['client_id'/secret'].
+    """
+    url = reg["path"]
+    if not url.startswith("http"):
+        url = base_url.rstrip("/") + "/" + url.lstrip("/")
+    r = client.post(url, json=reg.get("body", {}))
+    r.raise_for_status()
+    data = r.json()
+    cid = extract_token(data, reg.get("client_id_json_path", "client_id"))
+    csec = extract_token(data, reg.get("client_secret_json_path", "client_secret"))
+    if not cid:
+        raise RuntimeError("Dynamic client registration tại %s không trả client_id "
+                           "(có thể bị tắt — bật ở admin, hoặc tạo client thủ công)." % url)
+    o["client_id"] = cid
+    if csec:
+        o["client_secret"] = csec
+
+
 def oauth2_login(base_url: str, recipe: dict, username: str, secret: str) -> dict:
     """Lấy Bearer qua OAuth2 token endpoint (REST/FHIR sau OAuth2, vd OpenEMR).
 
     recipe['oauth2'] = {token_url, grant_type(password|client_credentials), client_id,
-      client_secret, scope, token_json_path, extra?}. Token-endpoint nhận form-encoded.
+      client_secret, scope, token_json_path, extra?, register?}. Token-endpoint form-encoded.
+    Nếu khai 'register' và chưa có client_id -> RFC7591 đăng ký client trước (R2).
     """
     import httpx
 
-    o = recipe["oauth2"]
+    o = dict(recipe["oauth2"])                 # bản sao: không sửa recipe gốc
     url = o["token_url"]
     if not url.startswith("http"):
         url = base_url.rstrip("/") + "/" + url.lstrip("/")
-    form = build_oauth2_form(o, username, secret)
     with httpx.Client(timeout=15, follow_redirects=True) as client:
+        if o.get("register") and not o.get("client_id"):
+            _register_client(client, base_url, o["register"], o)   # RFC7591 trước
+        form = build_oauth2_form(o, username, secret)
         resp = client.post(url, data=form)
         resp.raise_for_status()
         token = extract_token(resp.json(), o.get("token_json_path", "access_token"))

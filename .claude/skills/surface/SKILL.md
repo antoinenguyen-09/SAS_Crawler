@@ -14,6 +14,9 @@ MSYS_NO_PATHCONV=1 python .claude/skills/surface/surface.py --run-dir "$RUN_DIR"
 ```
 - **(1) mount×canary**: `/<mount>/<canary>` (canary = version/healthz/me/users/metrics…),
   verdict vân tay (`probing.api_get_verdict` + baseline rác của chính target) → mount SỐNG.
+  Mount gồm cả **site-prefixed** `/apis/default/{api,fhir,portal}`, `/fhir` (OpenEMR & app
+  EMR/đa-site — R4); canary 401 vẫn tính "api" nên mount cần-auth cũng lộ. Lưới mount×canary
+  LUÔN chạy hết (bị chặn, là câu hỏi cốt lõi); `--budget` chỉ giới hạn phase-2 (resource).
 - **(2) resource dưới mount sống**: tên generic (users/projects/orders/items/documents…)
   → GET list → nếu là API → rút id thật (`id/uuid/number/slug/username…`) → endpoint +
   ứng viên detail `/{mount}/{res}/{id}`.

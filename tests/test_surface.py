@@ -25,3 +25,12 @@ def test_extract_ids_prefers_id_over_others():
 
 def test_extract_ids_non_list_safe():
     assert surface.extract_ids({"id": 1}) == [] and surface.extract_ids(None) == []
+
+
+def test_mount_list_includes_site_prefixed(R4=None):
+    # R4 (bench OpenEMR): API nằm dưới /apis/<site>/… — mount grid phải phủ.
+    assert "/apis/default/api" in surface._MOUNTS
+    assert "/apis/default/fhir" in surface._MOUNTS
+    assert "/apis/default/portal" in surface._MOUNTS
+    g = surface.mount_grid(surface._MOUNTS, surface._CANARIES)
+    assert "/apis/default/api/patient" in g       # canary EMR dưới mount site-prefixed
