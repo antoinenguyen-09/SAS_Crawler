@@ -1,1177 +1,1505 @@
 {
- "domain": "ecommerce",
- "version": 1,
- "description": "Web thương mại/ mua sắm: sản phẩm, giỏ hàng, đặt hàng, thanh toán, đánh giá, khiếu nại, ví, thành viên. Áp dụng cho mọi shop online.",
- "match_hints": [
-  "cart",
-  "checkout",
-  "product",
-  "order",
-  "basket",
-  "coupon",
-  "discount",
-  "shipping",
-  "payment",
-  "review",
-  "shop"
- ],
- "vars": {
-  "id": "1",
-  "pid": "1",
-  "oid": "1",
-  "email": "user@example.com"
- },
- "features": [
-  {
-   "id": "product.list",
-   "object": "product",
-   "action": "list-create",
-   "purpose": "Danh sách/ tạo sản phẩm (CRUD)",
-   "usage": "GET list; POST tạo (admin); PUT sửa; DELETE xóa",
-   "paths": [
-    "{mount}/Products",
-    "{mount}/products",
-    "{rest}/products",
-    "{mount}/catalog/products"
-   ],
-   "methods": [
-    "GET",
-    "POST"
-   ],
-   "inputs": [],
-   "outputs": [
-    "product_ids"
-   ],
-   "unlocks": [
-    "product.detail",
-    "review.list"
-   ],
-   "verify_by": "allow_header"
+  "domain": "ecommerce",
+  "version": 2,
+  "description": "Web thương mại/ mua sắm: sản phẩm, giỏ hàng, đặt hàng, thanh toán, đánh giá, khiếu nại, ví, thành viên. Áp dụng cho mọi shop online.",
+  "match_hints": [
+    "cart",
+    "checkout",
+    "product",
+    "order",
+    "basket",
+    "coupon",
+    "discount",
+    "shipping",
+    "payment",
+    "review",
+    "shop"
+  ],
+  "vars": {
+    "id": "1",
+    "pid": "1",
+    "oid": "1",
+    "email": "user@example.com"
   },
-  {
-   "id": "product.detail",
-   "object": "product",
-   "purpose": "Chi tiết sản phẩm",
-   "paths": [
-    "{mount}/Products/{id}",
-    "{mount}/products/{id}"
-   ],
-   "methods": [
-    "GET",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [
-    "product.list"
-   ],
-   "outputs": [],
-   "unlocks": [
-    "product.reviews"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "product.search",
-   "object": "product",
-   "purpose": "Tìm sản phẩm theo từ khóa/ lọc",
-   "paths": [
-    "{rest}/product/search",
-    "{mount}/products/search",
-    "{rest}/products/search"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [
-    "product_ids"
-   ],
-   "unlocks": [
-    "product.detail"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "product.reviews",
-   "object": "review",
-   "action": "list-create",
-   "purpose": "Đánh giá sản phẩm",
-   "paths": [
-    "{rest}/product/{pid}/reviews",
-    "{rest}/product/reviews",
-    "{mount}/Products/{id}/reviews",
-    "{mount}/reviews"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH"
-   ],
-   "inputs": [
-    "product.detail"
-   ],
-   "outputs": [
-    "review_ids"
-   ],
-   "unlocks": [],
-   "id_sources": {
-    "{pid}": "product.list.response"
-   },
-   "verify_by": "safe_probe"
-  },
-  {
-   "id": "auth.login",
-   "object": "session",
-   "purpose": "Đăng nhập",
-   "usage": "POST email+password -> token",
-   "paths": [
-    "{rest}/user/login",
-    "{mount}/auth/login",
-    "{mount}/login",
-    "{rest}/login"
-   ],
-   "methods": [
-    "POST"
-   ],
-   "inputs": [
-    "user.create"
-   ],
-   "outputs": [
-    "token"
-   ],
-   "unlocks": [
-    "auth.whoami",
-    "cart.*",
-    "order.*"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "auth.logout",
-   "object": "session",
-   "purpose": "Đăng xuất",
-   "paths": [
-    "{rest}/user/logout",
-    "{mount}/auth/logout"
-   ],
-   "methods": [
-    "POST",
-    "GET"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "auth.whoami",
-   "object": "user",
-   "purpose": "Thông tin phiên hiện tại",
-   "paths": [
-    "{rest}/user/whoami",
-    "{mount}/user/me",
-    "{mount}/auth/me",
-    "{mount}/me"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [
-    "my_user_id"
-   ],
-   "unlocks": [
-    "profile.*"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "auth.identity",
-   "object": "user",
-   "purpose": "Định danh chi tiết",
-   "paths": [
-    "{rest}/user/identity",
-    "{rest}/user/authentication-details/",
-    "{mount}/user/identity"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "auth.2fa",
-   "object": "session",
-   "purpose": "Xác thực 2 bước",
-   "paths": [
-    "{rest}/2fa/verify",
-    "{rest}/user/2fa",
-    "{mount}/auth/2fa"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "auth.changepw",
-   "object": "user",
-   "purpose": "Đổi mật khẩu",
-   "paths": [
-    "{rest}/user/change-password",
-    "{mount}/user/password",
-    "{mount}/auth/password/change"
-   ],
-   "methods": [
-    "POST",
-    "PATCH",
-    "PUT"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "auth.resetpw",
-   "object": "user",
-   "purpose": "Quên mật khẩu",
-   "paths": [
-    "{rest}/user/reset-password",
-    "{mount}/auth/password/reset",
-    "{mount}/password/reset"
-   ],
-   "methods": [
-    "GET",
-    "POST"
-   ],
-   "inputs": [
-    "user.searchbyemail"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "user.create",
-   "object": "user",
-   "action": "list-create",
-   "purpose": "Đăng ký/ quản trị user (CRUD)",
-   "paths": [
-    "{mount}/Users",
-    "{mount}/users",
-    "{mount}/auth/register",
-    "{rest}/users"
-   ],
-   "methods": [
-    "GET",
-    "POST"
-   ],
-   "inputs": [],
-   "outputs": [
-    "user_ids"
-   ],
-   "unlocks": [
-    "auth.login",
-    "user.detail"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "user.detail",
-   "object": "user",
-   "purpose": "Chi tiết user",
-   "paths": [
-    "{mount}/Users/{id}",
-    "{mount}/users/{id}"
-   ],
-   "methods": [
-    "GET",
-    "PUT",
-    "PATCH",
-    "DELETE"
-   ],
-   "inputs": [
-    "user.create"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "user.searchbyemail",
-   "object": "user",
-   "purpose": "Tìm user theo email (quên MK)",
-   "paths": [
-    "{rest}/user/search",
-    "{mount}/users/search"
-   ],
-   "methods": [
-    "GET",
-    "POST"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [
-    "auth.resetpw"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "cart.detail",
-   "object": "cart",
-   "purpose": "Giỏ hàng hiện tại",
-   "paths": [
-    "{rest}/basket/{id}",
-    "{mount}/cart",
-    "{mount}/basket/{id}",
-    "{mount}/carts/{id}"
-   ],
-   "methods": [
-    "GET",
-    "PUT",
-    "PATCH"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [
-    "cart_id",
-    "item_ids"
-   ],
-   "unlocks": [
-    "cart.items",
-    "cart.coupon",
-    "order.create"
-   ],
-   "verify_by": "safe_probe"
-  },
-  {
-   "id": "cart.items",
-   "object": "cartitem",
-   "action": "list-create",
-   "purpose": "Mục trong giỏ (CRUD)",
-   "paths": [
-    "{mount}/BasketItems",
-    "{mount}/basket/{id}/items",
-    "{mount}/cart/items",
-    "{mount}/BasketItems/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE"
-   ],
-   "inputs": [
-    "cart.detail",
-    "product.list"
-   ],
-   "outputs": [],
-   "unlocks": [
-    "order.create"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "cart.coupon",
-   "object": "coupon",
-   "purpose": "Áp dụng/ gỡ mã giảm giá",
-   "paths": [
-    "{rest}/basket/{id}/coupon/{code}",
-    "{mount}/cart/coupon",
-    "{mount}/basket/{id}/coupon"
-   ],
-   "methods": [
-    "POST",
-    "DELETE",
-    "GET",
-    "PUT"
-   ],
-   "inputs": [
-    "cart.detail"
-   ],
-   "outputs": [
-    "discount"
-   ],
-   "unlocks": [
-    "order.create"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "order.create",
-   "object": "order",
-   "purpose": "Đặt hàng (checkout)",
-   "usage": "POST paymentId+addressId",
-   "paths": [
-    "{rest}/basket/{id}/order",
-    "{mount}/orders",
-    "{mount}/checkout",
-    "{mount}/cart/checkout"
-   ],
-   "methods": [
-    "POST",
-    "GET"
-   ],
-   "inputs": [
-    "cart.items",
-    "payment.methods",
-    "address.list"
-   ],
-   "outputs": [
-    "order_id",
-    "order_confirmation"
-   ],
-   "unlocks": [
-    "order.history",
-    "order.track",
-    "feedback.create"
-   ],
-   "verify_by": "safe_probe",
-   "quirk": "cần giỏ có hàng — xem basket_put_500"
-  },
-  {
-   "id": "order.history",
-   "object": "order",
-   "purpose": "Lịch sử đơn hàng",
-   "paths": [
-    "{rest}/order-history",
-    "{mount}/orders/history",
-    "{mount}/orders"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [
-    "order.create"
-   ],
-   "outputs": [
-    "order_ids"
-   ],
-   "unlocks": [
-    "order.track"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "order.track",
-   "object": "order",
-   "purpose": "Theo dõi đơn theo id/mã",
-   "paths": [
-    "{rest}/track-order/{oid}",
-    "{mount}/orders/{id}/track",
-    "{mount}/orders/{id}/status"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [
-    "order.create"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "order.b2b",
-   "object": "order",
-   "purpose": "Đơn B2B/ sỉ (XML/JSON enterprise)",
-   "paths": [
-    "{rest}/b2bOrders",
-    "{mount}/b2b/v2/orders",
-    "{mount}/orders/b2b"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "payment.methods",
-   "object": "paymentmethod",
-   "action": "crud",
-   "purpose": "Phương thức thanh toán (CRUD)",
-   "paths": [
-    "{mount}/PaymentMethods",
-    "{mount}/payments",
-    "{mount}/PaymentMethods/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [
-    "payment_ids"
-   ],
-   "unlocks": [
-    "order.create"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "address.crud",
-   "object": "address",
-   "action": "crud",
-   "purpose": "Địa chỉ giao hàng (CRUD)",
-   "paths": [
-    "{mount}/Addresss",
-    "{mount}/addresses",
-    "{mount}/Addresss/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [
-    "address_ids"
-   ],
-   "unlocks": [
-    "order.create"
-   ],
-   "sample": {
-    "fullName": "Bench",
-    "streetAddress": "x",
-    "city": "x",
-    "state": "x",
-    "zipCode": "1",
-    "country": "X",
-    "phoneNumber": "1",
-    "UserId": 1
-   },
-   "sample_verified": "201 trên bench 2026-11",
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "card.crud",
-   "object": "card",
-   "action": "crud",
-   "purpose": "Thẻ thanh toán (CRUD)",
-   "paths": [
-    "{mount}/Cards",
-    "{mount}/cards",
-    "{mount}/Cards/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [
-    "payment.methods"
-   ],
-   "body_variants": [
+  "features": [
     {
-     "fullName": "string",
-     "cardNum": "string 16 số (Luhn?)",
-     "expMonth": "1-12",
-     "expYear": "yyyy",
-     "UserId": "int"
+      "id": "product.list",
+      "object": "product",
+      "action": "list-create",
+      "purpose": "Danh sách/ tạo sản phẩm (CRUD)",
+      "usage": "GET list; POST tạo (admin); PUT sửa; DELETE xóa",
+      "paths": [
+        "{mount}/Products",
+        "{mount}/products",
+        "{rest}/products",
+        "{mount}/catalog/products"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "product_ids"
+      ],
+      "unlocks": [
+        "product.detail",
+        "review.list"
+      ],
+      "verify_by": "allow_header",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "product.detail",
+      "object": "product",
+      "purpose": "Chi tiết sản phẩm",
+      "paths": [
+        "{mount}/Products/{id}",
+        "{mount}/products/{id}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "product.list"
+      ],
+      "outputs": [],
+      "unlocks": [
+        "product.reviews"
+      ],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "product.search",
+      "object": "product",
+      "purpose": "Tìm sản phẩm theo từ khóa/ lọc",
+      "paths": [
+        "{rest}/product/search",
+        "{mount}/products/search",
+        "{rest}/products/search"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [
+        "product_ids"
+      ],
+      "unlocks": [
+        "product.detail"
+      ],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "product.reviews",
+      "object": "review",
+      "action": "list-create",
+      "purpose": "Đánh giá sản phẩm",
+      "paths": [
+        "{rest}/product/{pid}/reviews",
+        "{rest}/product/reviews",
+        "{mount}/Products/{id}/reviews",
+        "{mount}/reviews"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH"
+      ],
+      "inputs": [
+        "product.detail"
+      ],
+      "outputs": [
+        "review_ids"
+      ],
+      "unlocks": [],
+      "id_sources": {
+        "{pid}": "product.list.response"
+      },
+      "verify_by": "safe_probe",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "auth.login",
+      "object": "session",
+      "purpose": "Đăng nhập",
+      "usage": "POST email+password -> token",
+      "paths": [
+        "{rest}/user/login",
+        "{mount}/auth/login",
+        "{mount}/login",
+        "{rest}/login"
+      ],
+      "methods": [
+        "POST"
+      ],
+      "inputs": [
+        "user.create"
+      ],
+      "outputs": [
+        "token"
+      ],
+      "unlocks": [
+        "auth.whoami",
+        "cart.*",
+        "order.*"
+      ],
+      "verify_by": "allow_header",
+      "action": "create"
+    },
+    {
+      "id": "auth.logout",
+      "object": "session",
+      "purpose": "Đăng xuất",
+      "paths": [
+        "{rest}/user/logout",
+        "{mount}/auth/logout"
+      ],
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "auth.whoami",
+      "object": "user",
+      "purpose": "Thông tin phiên hiện tại",
+      "paths": [
+        "{rest}/user/whoami",
+        "{mount}/user/me",
+        "{mount}/auth/me",
+        "{mount}/me"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [
+        "my_user_id"
+      ],
+      "unlocks": [
+        "profile.*"
+      ],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "auth.identity",
+      "object": "user",
+      "purpose": "Định danh chi tiết",
+      "paths": [
+        "{rest}/user/identity",
+        "{rest}/user/authentication-details/",
+        "{mount}/user/identity"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "auth.2fa",
+      "object": "session",
+      "purpose": "Xác thực 2 bước",
+      "paths": [
+        "{rest}/2fa/verify",
+        "{rest}/user/2fa",
+        "{mount}/auth/2fa"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "auth.changepw",
+      "object": "user",
+      "purpose": "Đổi mật khẩu",
+      "paths": [
+        "{rest}/user/change-password",
+        "{mount}/user/password",
+        "{mount}/auth/password/change"
+      ],
+      "methods": [
+        "POST",
+        "PATCH",
+        "PUT"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "create"
+    },
+    {
+      "id": "auth.resetpw",
+      "object": "user",
+      "purpose": "Quên mật khẩu",
+      "paths": [
+        "{rest}/user/reset-password",
+        "{mount}/auth/password/reset",
+        "{mount}/password/reset"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "user.searchbyemail"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "user.create",
+      "object": "user",
+      "action": "list-create",
+      "purpose": "Đăng ký/ quản trị user (CRUD)",
+      "paths": [
+        "{mount}/Users",
+        "{mount}/users",
+        "{mount}/auth/register",
+        "{rest}/users"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "user_ids"
+      ],
+      "unlocks": [
+        "auth.login",
+        "user.detail"
+      ],
+      "verify_by": "allow_header",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "user.detail",
+      "object": "user",
+      "purpose": "Chi tiết user",
+      "paths": [
+        "{mount}/Users/{id}",
+        "{mount}/users/{id}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "inputs": [
+        "user.create"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "user.searchbyemail",
+      "object": "user",
+      "purpose": "Tìm user theo email (quên MK)",
+      "paths": [
+        "{rest}/user/search",
+        "{mount}/users/search"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [
+        "auth.resetpw"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "cart.detail",
+      "object": "cart",
+      "purpose": "Giỏ hàng hiện tại",
+      "paths": [
+        "{rest}/basket/{id}",
+        "{mount}/cart",
+        "{mount}/basket/{id}",
+        "{mount}/carts/{id}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [
+        "cart_id",
+        "item_ids"
+      ],
+      "unlocks": [
+        "cart.items",
+        "cart.coupon",
+        "order.create"
+      ],
+      "verify_by": "safe_probe",
+      "action": "detail"
+    },
+    {
+      "id": "cart.items",
+      "object": "cartitem",
+      "action": "list-create",
+      "purpose": "Mục trong giỏ (CRUD)",
+      "paths": [
+        "{mount}/BasketItems",
+        "{mount}/basket/{id}/items",
+        "{mount}/cart/items",
+        "{mount}/BasketItems/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "inputs": [
+        "cart.detail",
+        "product.list"
+      ],
+      "outputs": [],
+      "unlocks": [
+        "order.create"
+      ],
+      "verify_by": "allow_header",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "cart.coupon",
+      "object": "coupon",
+      "purpose": "Áp dụng/ gỡ mã giảm giá",
+      "paths": [
+        "{rest}/basket/{id}/coupon/{code}",
+        "{mount}/cart/coupon",
+        "{mount}/basket/{id}/coupon"
+      ],
+      "methods": [
+        "POST",
+        "DELETE",
+        "GET",
+        "PUT"
+      ],
+      "inputs": [
+        "cart.detail"
+      ],
+      "outputs": [
+        "discount"
+      ],
+      "unlocks": [
+        "order.create"
+      ],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "order.create",
+      "object": "order",
+      "purpose": "Đặt hàng (checkout)",
+      "usage": "POST paymentId+addressId",
+      "paths": [
+        "{rest}/basket/{id}/order",
+        "{mount}/orders",
+        "{mount}/checkout",
+        "{mount}/cart/checkout"
+      ],
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "inputs": [
+        "cart.items",
+        "payment.methods",
+        "address.list"
+      ],
+      "outputs": [
+        "order_id",
+        "order_confirmation"
+      ],
+      "unlocks": [
+        "order.history",
+        "order.track",
+        "feedback.create"
+      ],
+      "verify_by": "safe_probe",
+      "quirk": "cần giỏ có hàng — xem basket_put_500",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "order.history",
+      "object": "order",
+      "purpose": "Lịch sử đơn hàng",
+      "paths": [
+        "{rest}/order-history",
+        "{mount}/orders/history",
+        "{mount}/orders"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [
+        "order.create"
+      ],
+      "outputs": [
+        "order_ids"
+      ],
+      "unlocks": [
+        "order.track"
+      ],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "order.track",
+      "object": "order",
+      "purpose": "Theo dõi đơn theo id/mã",
+      "paths": [
+        "{rest}/track-order/{oid}",
+        "{mount}/orders/{id}/track",
+        "{mount}/orders/{id}/status"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [
+        "order.create"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "read"
+    },
+    {
+      "id": "order.b2b",
+      "object": "order",
+      "purpose": "Đơn B2B/ sỉ (XML/JSON enterprise)",
+      "paths": [
+        "{rest}/b2bOrders",
+        "{mount}/b2b/v2/orders",
+        "{mount}/orders/b2b"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "payment.methods",
+      "object": "paymentmethod",
+      "action": "crud",
+      "purpose": "Phương thức thanh toán (CRUD)",
+      "paths": [
+        "{mount}/PaymentMethods",
+        "{mount}/payments",
+        "{mount}/PaymentMethods/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [
+        "payment_ids"
+      ],
+      "unlocks": [
+        "order.create"
+      ],
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "address.crud",
+      "object": "address",
+      "action": "crud",
+      "purpose": "Địa chỉ giao hàng (CRUD)",
+      "paths": [
+        "{mount}/Addresss",
+        "{mount}/addresses",
+        "{mount}/Addresss/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [
+        "address_ids"
+      ],
+      "unlocks": [
+        "order.create"
+      ],
+      "sample": {
+        "fullName": "Bench",
+        "streetAddress": "x",
+        "city": "x",
+        "state": "x",
+        "zipCode": "1",
+        "country": "X",
+        "phoneNumber": "1",
+        "UserId": 1
+      },
+      "sample_verified": "201 trên bench 2026-11",
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "card.crud",
+      "object": "card",
+      "action": "crud",
+      "purpose": "Thẻ thanh toán (CRUD)",
+      "paths": [
+        "{mount}/Cards",
+        "{mount}/cards",
+        "{mount}/Cards/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [
+        "payment.methods"
+      ],
+      "body_variants": [
+        {
+          "fullName": "string",
+          "cardNum": "string 16 số (Luhn?)",
+          "expMonth": "1-12",
+          "expYear": "yyyy",
+          "UserId": "int"
+        }
+      ],
+      "quirk": "400 với cardNum giả — cần số thẻ hợp lệ Luhn",
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "wallet.balance",
+      "object": "wallet",
+      "purpose": "Ví điện tử",
+      "paths": [
+        "{rest}/wallet/balance",
+        "{mount}/wallet",
+        "{mount}/wallet/balance"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "POST"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "membership.deluxe",
+      "object": "membership",
+      "purpose": "Thành viên trả phí",
+      "paths": [
+        "{rest}/deluxe-membership",
+        "{mount}/membership",
+        "{mount}/memberships/premium"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "quantity.crud",
+      "object": "inventory",
+      "action": "crud",
+      "purpose": "Tồn kho (CRUD)",
+      "paths": [
+        "{mount}/Quantitys",
+        "{mount}/inventory",
+        "{mount}/Quantitys/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "product.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "delivery.crud",
+      "object": "delivery",
+      "action": "crud",
+      "purpose": "Phương thức vận chuyển (CRUD)",
+      "paths": [
+        "{mount}/Deliverys",
+        "{mount}/delivery",
+        "{mount}/Deliverys/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [
+        "order.create"
+      ],
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "feedback.crud",
+      "object": "feedback",
+      "action": "crud",
+      "purpose": "Góp ý cửa hàng (CRUD)",
+      "paths": [
+        "{mount}/Feedbacks",
+        "{mount}/feedback",
+        "{mount}/Feedbacks/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "quirk": "500 — có thể cần captcha token từ /rest/captcha",
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "complaint.crud",
+      "object": "complaint",
+      "action": "crud",
+      "purpose": "Khiếu nại (CRUD, PATCH đổi trạng thái)",
+      "paths": [
+        "{mount}/Complaints",
+        "{mount}/complaints",
+        "{mount}/Complaints/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH",
+        "PUT"
+      ],
+      "inputs": [
+        "auth.login",
+        "order.create"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "sample": {
+        "UserId": 1,
+        "message": "bench",
+        "file": "x.pdf"
+      },
+      "sample_verified": "201 trên bench 2026-11",
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "recycle.crud",
+      "object": "recycle",
+      "action": "crud",
+      "purpose": "Thu hồi/ tái chế sản phẩm (CRUD)",
+      "paths": [
+        "{mount}/Recycles",
+        "{mount}/recycling",
+        "{mount}/Recycles/{id}",
+        "{mount}/Recycling",
+        "{mount}/Recycling/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "sample": {
+        "quantity": 1,
+        "address": "x",
+        "isPickup": true,
+        "UserId": 1
+      },
+      "sample_verified": "201 trên bench 2026-11",
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "privacy.request",
+      "object": "privacyrequest",
+      "action": "crud",
+      "purpose": "Yêu cầu GDPR/ quyền riêng tư (CRUD)",
+      "paths": [
+        "{mount}/PrivacyRequests",
+        "{mount}/privacy-requests",
+        "{mount}/PrivacyRequests/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "sample": {
+        "UserId": 1,
+        "type": "export"
+      },
+      "sample_verified": "201 trên bench 2026-11",
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "privacy.policy",
+      "object": "platform",
+      "purpose": "Chính sách riêng tư",
+      "paths": [
+        "{rest}/privacy-policy/",
+        "{mount}/privacy-policy"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "dataerase",
+      "object": "user",
+      "purpose": "Xóa dữ liệu cá nhân",
+      "paths": [
+        "{rest}/dataerase",
+        "{mount}/user/dataerase",
+        "{mount}/gdpr/erase"
+      ],
+      "methods": [
+        "POST",
+        "GET",
+        "DELETE"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "security.questions",
+      "object": "securityquestion",
+      "purpose": "Câu hỏi bảo mật",
+      "paths": [
+        "{mount}/SecurityQuestions",
+        "{mount}/security-questions",
+        "{mount}/SecurityQuestions/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [
+        "security.answers"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "security.answers",
+      "object": "securityanswer",
+      "action": "crud",
+      "purpose": "Câu trả lời bảo mật (CRUD)",
+      "paths": [
+        "{mount}/SecurityAnswers",
+        "{mount}/SecurityAnswers/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT"
+      ],
+      "inputs": [
+        "security.questions"
+      ],
+      "outputs": [],
+      "unlocks": [
+        "auth.resetpw"
+      ],
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "support.chatbot",
+      "object": "chatbot",
+      "purpose": "Chatbot hỗ trợ",
+      "paths": [
+        "{rest}/chatbot/status",
+        "{rest}/chatbot/response",
+        "{mount}/chatbot",
+        "{mount}/support/chat"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "support.captcha",
+      "object": "captcha",
+      "purpose": "Captcha",
+      "paths": [
+        "{rest}/captcha",
+        "{rest}/image-captcha/",
+        "{mount}/captcha"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [
+        "user.create",
+        "auth.login"
+      ],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "support.countrymap",
+      "object": "platform",
+      "purpose": "Ánh xạ quốc gia",
+      "paths": [
+        "{rest}/country-mapping",
+        "{mount}/countries"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "support.languages",
+      "object": "platform",
+      "purpose": "Ngôn ngữ",
+      "paths": [
+        "{rest}/languages",
+        "{mount}/languages"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "support.video",
+      "object": "media",
+      "purpose": "Video thông báo lặp",
+      "paths": [
+        "{rest}/repeat-video",
+        "{rest}/repeat-notification"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "support.saveip",
+      "object": "session",
+      "purpose": "Ghi IP đăng nhập",
+      "paths": [
+        "{rest}/saveLoginIp",
+        "{mount}/user/ip"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "auth.login"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "memories",
+      "object": "photo",
+      "purpose": "Ảnh kỷ niệm (marketing)",
+      "paths": [
+        "{rest}/memories",
+        "{mount}/memories"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "gamification.challenges",
+      "object": "challenge",
+      "purpose": "Thử thách/ nhiệm vụ",
+      "paths": [
+        "{mount}/Challenges",
+        "{mount}/challenges",
+        "{mount}/Challenges/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PATCH"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "gamification.hints",
+      "object": "hint",
+      "action": "crud",
+      "purpose": "Gợi ý thử thách (CRUD)",
+      "paths": [
+        "{mount}/Hints",
+        "{mount}/hints",
+        "{mount}/Hints/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "gamification.challenges"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "gamification.continuecode",
+      "object": "progress",
+      "purpose": "Mã tiếp tục tiến trình",
+      "paths": [
+        "{rest}/continue-code",
+        "{rest}/continue-code/apply/{code}",
+        "{rest}/continue-code-findIt",
+        "{rest}/continue-code-fixIt"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "continue_code"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "admin.version",
+      "object": "platform",
+      "purpose": "Phiên bản ứng dụng",
+      "paths": [
+        "{rest}/admin/application-version",
+        "{mount}/version",
+        "{mount}/app-version"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "admin.config",
+      "object": "platform",
+      "purpose": "Cấu hình ứng dụng",
+      "paths": [
+        "{rest}/admin/application-configuration",
+        "{mount}/config",
+        "{mount}/admin/config"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [
+        "admin"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "metrics",
+      "object": "platform",
+      "purpose": "Số liệu vận hành",
+      "paths": [
+        "{rest}/metrics",
+        "{mount}/metrics",
+        "{mount}/stats"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_sort": "string"
+      }
     }
-   ],
-   "quirk": "400 với cardNum giả — cần số thẻ hợp lệ Luhn",
-   "verify_by": "allow_header"
+  ],
+  "relations": {
+    "product": [
+      "Products",
+      "catalog",
+      "prices",
+      "product",
+      "products",
+      "quantity",
+      "reviews"
+    ],
+    "user": [
+      "Users",
+      "addresses",
+      "auth",
+      "basket",
+      "cards",
+      "complaints",
+      "dataerase",
+      "feedbacks",
+      "gdpr",
+      "me",
+      "orders",
+      "password",
+      "payment-methods",
+      "privacy-requests",
+      "recycles",
+      "security-answers",
+      "user",
+      "users",
+      "wallet"
+    ],
+    "order": [
+      "b2b",
+      "b2bOrders",
+      "basket",
+      "cart",
+      "checkout",
+      "items",
+      "order-history",
+      "orders",
+      "status",
+      "track",
+      "track-order",
+      "tracking"
+    ],
+    "basket": [
+      "items",
+      "coupon",
+      "order"
+    ],
+    "review": [
+      "Products",
+      "author",
+      "product",
+      "reviews"
+    ],
+    "Product": [
+      "reviews"
+    ],
+    "session": [
+      "2fa",
+      "auth",
+      "login",
+      "saveLoginIp",
+      "user"
+    ],
+    "cart": [
+      "basket",
+      "cart",
+      "carts"
+    ],
+    "cartitem": [
+      "BasketItems",
+      "basket",
+      "cart"
+    ],
+    "coupon": [
+      "basket",
+      "cart"
+    ],
+    "paymentmethod": [
+      "PaymentMethods",
+      "payments"
+    ],
+    "addre": [
+      "Addresss",
+      "addresses"
+    ],
+    "card": [
+      "Cards",
+      "cards"
+    ],
+    "wallet": [
+      "wallet"
+    ],
+    "membership": [
+      "deluxe-membership",
+      "membership",
+      "memberships"
+    ],
+    "inventory": [
+      "Quantitys",
+      "inventory"
+    ],
+    "delivery": [
+      "Deliverys",
+      "delivery"
+    ],
+    "feedback": [
+      "Feedbacks",
+      "feedback"
+    ],
+    "complaint": [
+      "Complaints",
+      "complaints"
+    ],
+    "recycle": [
+      "Recycles",
+      "Recycling",
+      "recycling"
+    ],
+    "privacyrequest": [
+      "PrivacyRequests",
+      "privacy-requests"
+    ],
+    "platform": [
+      "admin",
+      "app-version",
+      "config",
+      "countries",
+      "country-mapping",
+      "languages",
+      "metrics",
+      "privacy-policy",
+      "stats",
+      "version"
+    ],
+    "securityquestion": [
+      "SecurityQuestions",
+      "security-questions"
+    ],
+    "securityanswer": [
+      "SecurityAnswers"
+    ],
+    "chatbot": [
+      "chatbot",
+      "support"
+    ],
+    "captcha": [
+      "captcha",
+      "image-captcha"
+    ],
+    "media": [
+      "repeat-notification",
+      "repeat-video"
+    ],
+    "photo": [
+      "memories"
+    ],
+    "challenge": [
+      "Challenges",
+      "challenges"
+    ],
+    "hint": [
+      "Hints",
+      "hints"
+    ],
+    "progre": [
+      "continue-code",
+      "continue-code-findIt",
+      "continue-code-fixIt"
+    ]
   },
-  {
-   "id": "wallet.balance",
-   "object": "wallet",
-   "purpose": "Ví điện tử",
-   "paths": [
-    "{rest}/wallet/balance",
-    "{mount}/wallet",
-    "{mount}/wallet/balance"
-   ],
-   "methods": [
-    "GET",
-    "PUT",
-    "POST"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "membership.deluxe",
-   "object": "membership",
-   "purpose": "Thành viên trả phí",
-   "paths": [
-    "{rest}/deluxe-membership",
-    "{mount}/membership",
-    "{mount}/memberships/premium"
-   ],
-   "methods": [
-    "GET",
-    "POST"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "quantity.crud",
-   "object": "inventory",
-   "action": "crud",
-   "purpose": "Tồn kho (CRUD)",
-   "paths": [
-    "{mount}/Quantitys",
-    "{mount}/inventory",
-    "{mount}/Quantitys/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [
-    "product.list"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "delivery.crud",
-   "object": "delivery",
-   "action": "crud",
-   "purpose": "Phương thức vận chuyển (CRUD)",
-   "paths": [
-    "{mount}/Deliverys",
-    "{mount}/delivery",
-    "{mount}/Deliverys/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [
-    "order.create"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "feedback.crud",
-   "object": "feedback",
-   "action": "crud",
-   "purpose": "Góp ý cửa hàng (CRUD)",
-   "paths": [
-    "{mount}/Feedbacks",
-    "{mount}/feedback",
-    "{mount}/Feedbacks/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "quirk": "500 — có thể cần captcha token từ /rest/captcha",
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "complaint.crud",
-   "object": "complaint",
-   "action": "crud",
-   "purpose": "Khiếu nại (CRUD, PATCH đổi trạng thái)",
-   "paths": [
-    "{mount}/Complaints",
-    "{mount}/complaints",
-    "{mount}/Complaints/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PATCH",
-    "PUT"
-   ],
-   "inputs": [
-    "auth.login",
-    "order.create"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "sample": {
-    "UserId": 1,
-    "message": "bench",
-    "file": "x.pdf"
-   },
-   "sample_verified": "201 trên bench 2026-11",
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "recycle.crud",
-   "object": "recycle",
-   "action": "crud",
-   "purpose": "Thu hồi/ tái chế sản phẩm (CRUD)",
-   "paths": [
-    "{mount}/Recycles",
-    "{mount}/recycling",
-    "{mount}/Recycles/{id}",
-    "{mount}/Recycling",
-    "{mount}/Recycling/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "sample": {
-    "quantity": 1,
-    "address": "x",
-    "isPickup": true,
-    "UserId": 1
-   },
-   "sample_verified": "201 trên bench 2026-11",
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "privacy.request",
-   "object": "privacyrequest",
-   "action": "crud",
-   "purpose": "Yêu cầu GDPR/ quyền riêng tư (CRUD)",
-   "paths": [
-    "{mount}/PrivacyRequests",
-    "{mount}/privacy-requests",
-    "{mount}/PrivacyRequests/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "sample": {
-    "UserId": 1,
-    "type": "export"
-   },
-   "sample_verified": "201 trên bench 2026-11",
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "privacy.policy",
-   "object": "platform",
-   "purpose": "Chính sách riêng tư",
-   "paths": [
-    "{rest}/privacy-policy/",
-    "{mount}/privacy-policy"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "dataerase",
-   "object": "user",
-   "purpose": "Xóa dữ liệu cá nhân",
-   "paths": [
-    "{rest}/dataerase",
-    "{mount}/user/dataerase",
-    "{mount}/gdpr/erase"
-   ],
-   "methods": [
-    "POST",
-    "GET",
-    "DELETE"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "security.questions",
-   "object": "securityquestion",
-   "purpose": "Câu hỏi bảo mật",
-   "paths": [
-    "{mount}/SecurityQuestions",
-    "{mount}/security-questions",
-    "{mount}/SecurityQuestions/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [
-    "security.answers"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "security.answers",
-   "object": "securityanswer",
-   "action": "crud",
-   "purpose": "Câu trả lời bảo mật (CRUD)",
-   "paths": [
-    "{mount}/SecurityAnswers",
-    "{mount}/SecurityAnswers/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT"
-   ],
-   "inputs": [
-    "security.questions"
-   ],
-   "outputs": [],
-   "unlocks": [
-    "auth.resetpw"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "support.chatbot",
-   "object": "chatbot",
-   "purpose": "Chatbot hỗ trợ",
-   "paths": [
-    "{rest}/chatbot/status",
-    "{rest}/chatbot/response",
-    "{mount}/chatbot",
-    "{mount}/support/chat"
-   ],
-   "methods": [
-    "GET",
-    "POST"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "support.captcha",
-   "object": "captcha",
-   "purpose": "Captcha",
-   "paths": [
-    "{rest}/captcha",
-    "{rest}/image-captcha/",
-    "{mount}/captcha"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [
-    "user.create",
-    "auth.login"
-   ],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "support.countrymap",
-   "object": "platform",
-   "purpose": "Ánh xạ quốc gia",
-   "paths": [
-    "{rest}/country-mapping",
-    "{mount}/countries"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "support.languages",
-   "object": "platform",
-   "purpose": "Ngôn ngữ",
-   "paths": [
-    "{rest}/languages",
-    "{mount}/languages"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "support.video",
-   "object": "media",
-   "purpose": "Video thông báo lặp",
-   "paths": [
-    "{rest}/repeat-video",
-    "{rest}/repeat-notification"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "support.saveip",
-   "object": "session",
-   "purpose": "Ghi IP đăng nhập",
-   "paths": [
-    "{rest}/saveLoginIp",
-    "{mount}/user/ip"
-   ],
-   "methods": [
-    "GET",
-    "POST"
-   ],
-   "inputs": [
-    "auth.login"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "memories",
-   "object": "photo",
-   "purpose": "Ảnh kỷ niệm (marketing)",
-   "paths": [
-    "{rest}/memories",
-    "{mount}/memories"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "gamification.challenges",
-   "object": "challenge",
-   "purpose": "Thử thách/ nhiệm vụ",
-   "paths": [
-    "{mount}/Challenges",
-    "{mount}/challenges",
-    "{mount}/Challenges/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PATCH"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "gamification.hints",
-   "object": "hint",
-   "action": "crud",
-   "purpose": "Gợi ý thử thách (CRUD)",
-   "paths": [
-    "{mount}/Hints",
-    "{mount}/hints",
-    "{mount}/Hints/{id}"
-   ],
-   "methods": [
-    "GET",
-    "POST",
-    "PUT",
-    "DELETE"
-   ],
-   "inputs": [
-    "gamification.challenges"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "gamification.continuecode",
-   "object": "progress",
-   "purpose": "Mã tiếp tục tiến trình",
-   "paths": [
-    "{rest}/continue-code",
-    "{rest}/continue-code/apply/{code}",
-    "{rest}/continue-code-findIt",
-    "{rest}/continue-code-fixIt"
-   ],
-   "methods": [
-    "GET",
-    "PUT",
-    "POST"
-   ],
-   "inputs": [],
-   "outputs": [
-    "continue_code"
-   ],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "admin.version",
-   "object": "platform",
-   "purpose": "Phiên bản ứng dụng",
-   "paths": [
-    "{rest}/admin/application-version",
-    "{mount}/version",
-    "{mount}/app-version"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "admin.config",
-   "object": "platform",
-   "purpose": "Cấu hình ứng dụng",
-   "paths": [
-    "{rest}/admin/application-configuration",
-    "{mount}/config",
-    "{mount}/admin/config"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [
-    "admin"
-   ],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
-  },
-  {
-   "id": "metrics",
-   "object": "platform",
-   "purpose": "Số liệu vận hành",
-   "paths": [
-    "{rest}/metrics",
-    "{mount}/metrics",
-    "{mount}/stats"
-   ],
-   "methods": [
-    "GET"
-   ],
-   "inputs": [],
-   "outputs": [],
-   "unlocks": [],
-   "verify_by": "allow_header"
+  "quirks": {
+    "basket_put_500": "PUT /rest/basket/{id} trả 500 với MỌI body variant trên phiên bản bench (2026-11) — thêm hàng vào giỏ phải qua UI hoặc tìm endpoint khác; đừng đốt >2 request",
+    "feedback_post_500": "POST /api/Feedbacks 500 với {comment,rating} lẫn {comment,rating,UserId} — có thể cần captcha token",
+    "card_post_400": "POST /api/Cards cần validate cardNum thật (Luhn?) — 400 với 16 số giả",
+    "no_allow_header": "Target KHÔNG trả Allow trên 405/OPTIONS → method_oracle vô dụng; method xác nhận bằng verify_by=safe_probe"
   }
- ],
- "relations": {
-  "product": [
-   "reviews",
-   "prices",
-   "quantity"
-  ],
-  "user": [
-   "basket",
-   "orders",
-   "addresses",
-   "cards",
-   "payment-methods",
-   "recycles",
-   "privacy-requests",
-   "feedbacks",
-   "complaints",
-   "security-answers",
-   "wallet"
-  ],
-  "order": [
-   "tracking",
-   "items",
-   "b2b"
-  ],
-  "basket": [
-   "items",
-   "coupon",
-   "order"
-  ],
-  "review": [
-   "author",
-   "product"
-  ]
- },
- "quirks": {
-  "basket_put_500": "PUT /rest/basket/{id} trả 500 với MỌI body variant trên phiên bản bench (2026-11) — thêm hàng vào giỏ phải qua UI hoặc tìm endpoint khác; đừng đốt >2 request",
-  "feedback_post_500": "POST /api/Feedbacks 500 với {comment,rating} lẫn {comment,rating,UserId} — có thể cần captcha token",
-  "card_post_400": "POST /api/Cards cần validate cardNum thật (Luhn?) — 400 với 16 số giả",
-  "no_allow_header": "Target KHÔNG trả Allow trên 405/OPTIONS → method_oracle vô dụng; method xác nhận bằng verify_by=safe_probe"
- }
 }

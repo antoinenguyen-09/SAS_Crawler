@@ -90,7 +90,8 @@ def run(run_dir, domain, mount, rest, var_overrides, graph_path=None, id_values=
     per_feature = {}
     # đa-giá-trị cho id-chỉ-mục: vòng sau state dày hơn -> thử 1..N (mặc định 2,
     # vòng instantiated dùng --id-values 4 vì đã có nhiều bản ghi hơn)
-    _ID_PH = re.compile(r"\{(index|id|id2|run|job_id|runner_id|artifact_id|column_id|attachment_id|attempt|position|version|qid|task)\}")
+    # id-chỉ-mục đa-giá-trị (thử 1..N). KHÔNG gồm pid/oid vì subs đã điền (expand trước).
+    _ID_PH = re.compile(r"\{(index|id|id2|eid|uid|tid|run|job_id|runner_id|artifact_id|column_id|attachment_id|attempt|position|version|qid|task)\}")
     opts_pool = [str(i) for i in range(1, id_values + 1)]
     for f in g["features"]:
         n = 0
@@ -131,7 +132,8 @@ def run(run_dir, domain, mount, rest, var_overrides, graph_path=None, id_values=
 def main(argv=None):
     p = argparse.ArgumentParser(prog="domain_candidates")
     p.add_argument("--run-dir", required=True)
-    p.add_argument("--domain", required=True, choices=["cicd", "ecommerce"])
+    p.add_argument("--domain", required=True,
+                   choices=["cicd", "ecommerce", "healthcare", "management"])
     p.add_argument("--mount", default="/api")
     p.add_argument("--rest", default="", help="namespace phụ (vd /rest) nếu graph dùng {rest}")
     p.add_argument("--var", action="append", default=[], metavar="K=V",

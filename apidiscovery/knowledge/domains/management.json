@@ -1,0 +1,958 @@
+{
+  "domain": "management",
+  "version": 1,
+  "description": "Management/admin systems: users, roles, teams, projects, tasks, workflows/approvals, documents, reports, settings, audit — the generic back-office resource set.",
+  "match_hints": [
+    "project",
+    "task",
+    "user",
+    "role",
+    "permission",
+    "team",
+    "workflow",
+    "approval",
+    "report",
+    "dashboard",
+    "admin",
+    "manage",
+    "assignee",
+    "ticket",
+    "request",
+    "milestone",
+    "member",
+    "audit",
+    "setting"
+  ],
+  "vars": {
+    "id": "1",
+    "uid": "1",
+    "pid": "1",
+    "tid": "1",
+    "name": "Default"
+  },
+  "relations": {
+    "project": [
+      "tasks",
+      "members",
+      "milestones",
+      "documents",
+      "comments",
+      "reports"
+    ],
+    "task": [
+      "comments",
+      "attachments",
+      "subtasks",
+      "time-entries",
+      "watchers"
+    ],
+    "user": [
+      "roles",
+      "teams",
+      "tokens",
+      "sessions",
+      "notifications",
+      "permissions"
+    ],
+    "team": [
+      "members",
+      "projects"
+    ],
+    "workflow": [
+      "steps",
+      "approvals",
+      "transitions"
+    ],
+    "request": [
+      "approvals",
+      "comments",
+      "attachments"
+    ]
+  },
+  "quirks": {
+    "assignee_needs_user": "assign/owner cần user id THẬT: GET /users lấy id trước.",
+    "approval_state_gate": "approve/reject cần request/task ở trạng thái PENDING: tạo request (user) rồi mới duyệt (manager) — luồng đa-role.",
+    "admin_only": "Route /admin|/settings|/audit thường 403 với non-admin — dùng role cao nhất; 403≠404 (vẫn là endpoint tồn tại).",
+    "plural_casing": "Giữ cả alias số-nhiều/thường/hoa (users/Users), kebab (service-requests) và /v1."
+  },
+  "features": [
+    {
+      "id": "user.list",
+      "object": "user",
+      "purpose": "Danh sách/tạo người dùng",
+      "paths": [
+        "{mount}/users",
+        "{mount}/Users",
+        "{mount}/user",
+        "{mount}/v1/users"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "user_id"
+      ],
+      "unlocks": [
+        "user.detail",
+        "task.assign"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "name": "string",
+        "email": "email",
+        "password": "string",
+        "role": "string"
+      },
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_offset": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "user.detail",
+      "object": "user",
+      "purpose": "Chi tiết/sửa/xoá người dùng",
+      "paths": [
+        "{mount}/users/{id}",
+        "{mount}/user/{id}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "inputs": [
+        "user.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail",
+      "id_sources": {
+        "{id}": "user.list.response"
+      }
+    },
+    {
+      "id": "user.me",
+      "object": "user",
+      "purpose": "Người dùng hiện tại",
+      "paths": [
+        "{mount}/me",
+        "{mount}/users/me",
+        "{mount}/profile",
+        "{mount}/whoami"
+      ],
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "inputs": [],
+      "outputs": [
+        "me_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "user.search",
+      "object": "user",
+      "purpose": "Tìm người dùng",
+      "paths": [
+        "{mount}/users",
+        "{mount}/users/search"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "search",
+      "params": {
+        "q": "string",
+        "role": "string"
+      }
+    },
+    {
+      "id": "role.list",
+      "object": "role",
+      "purpose": "Vai trò",
+      "paths": [
+        "{mount}/roles",
+        "{mount}/Roles",
+        "{mount}/role"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "role_id"
+      ],
+      "unlocks": [
+        "permission.list"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "role.detail",
+      "object": "role",
+      "purpose": "Chi tiết/sửa vai trò",
+      "paths": [
+        "{mount}/roles/{id}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "role.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "permission.list",
+      "object": "permission",
+      "purpose": "Quyền",
+      "paths": [
+        "{mount}/permissions",
+        "{mount}/roles/{id}/permissions",
+        "{mount}/acl"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "role.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "team.list",
+      "object": "team",
+      "purpose": "Nhóm/đội",
+      "paths": [
+        "{mount}/teams",
+        "{mount}/Teams",
+        "{mount}/groups"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "team_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "team.members",
+      "object": "member",
+      "purpose": "Thành viên nhóm",
+      "paths": [
+        "{mount}/teams/{id}/members",
+        "{mount}/groups/{id}/users"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "inputs": [
+        "team.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "id_sources": {
+        "{id}": "team.list.response"
+      }
+    },
+    {
+      "id": "org.list",
+      "object": "org",
+      "purpose": "Tổ chức",
+      "paths": [
+        "{mount}/orgs",
+        "{mount}/organizations",
+        "{mount}/tenants"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "org_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "project.list",
+      "object": "project",
+      "purpose": "Dự án",
+      "paths": [
+        "{mount}/projects",
+        "{mount}/Projects",
+        "{mount}/v1/projects"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "project_id"
+      ],
+      "unlocks": [
+        "task.list",
+        "project.members",
+        "milestone.list"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "name": "string",
+        "description": "string",
+        "status": "string"
+      },
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_offset": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "project.detail",
+      "object": "project",
+      "purpose": "Chi tiết/sửa/xoá dự án",
+      "paths": [
+        "{mount}/projects/{id}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "inputs": [
+        "project.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail",
+      "id_sources": {
+        "{id}": "project.list.response"
+      }
+    },
+    {
+      "id": "project.members",
+      "object": "member",
+      "purpose": "Thành viên dự án",
+      "paths": [
+        "{mount}/projects/{id}/members",
+        "{mount}/projects/{id}/users"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "inputs": [
+        "project.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "task.list",
+      "object": "task",
+      "purpose": "Công việc",
+      "paths": [
+        "{mount}/tasks",
+        "{mount}/Tasks",
+        "{mount}/projects/{pid}/tasks",
+        "{mount}/issues"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "project.list"
+      ],
+      "outputs": [
+        "task_id"
+      ],
+      "unlocks": [
+        "task.detail",
+        "task.comments"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "title": "string",
+        "description": "string",
+        "assignee": "int",
+        "status": "string"
+      },
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_offset": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "task.detail",
+      "object": "task",
+      "purpose": "Chi tiết/sửa/xoá công việc",
+      "paths": [
+        "{mount}/tasks/{id}",
+        "{mount}/issues/{id}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH",
+        "DELETE"
+      ],
+      "inputs": [
+        "task.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail",
+      "id_sources": {
+        "{id}": "task.list.response"
+      }
+    },
+    {
+      "id": "task.assign",
+      "object": "task",
+      "purpose": "Gán người làm",
+      "paths": [
+        "{mount}/tasks/{id}/assign",
+        "{mount}/tasks/{id}/assignee"
+      ],
+      "methods": [
+        "POST",
+        "PUT"
+      ],
+      "inputs": [
+        "task.list",
+        "user.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "assign",
+      "quirk": "assignee_needs_user"
+    },
+    {
+      "id": "task.comments",
+      "object": "comment",
+      "purpose": "Bình luận công việc",
+      "paths": [
+        "{mount}/tasks/{id}/comments",
+        "{mount}/issues/{id}/comments"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "task.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "task.attachments",
+      "object": "attachment",
+      "purpose": "Tệp đính kèm",
+      "paths": [
+        "{mount}/tasks/{id}/attachments",
+        "{mount}/tasks/{id}/files"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "task.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "task.timeentries",
+      "object": "time_entry",
+      "purpose": "Chấm giờ",
+      "paths": [
+        "{mount}/tasks/{id}/time-entries",
+        "{mount}/tasks/{id}/worklog"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "task.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "milestone.list",
+      "object": "milestone",
+      "purpose": "Mốc",
+      "paths": [
+        "{mount}/milestones",
+        "{mount}/projects/{pid}/milestones"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "project.list"
+      ],
+      "outputs": [
+        "milestone_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "workflow.list",
+      "object": "workflow",
+      "purpose": "Quy trình",
+      "paths": [
+        "{mount}/workflows",
+        "{mount}/Workflows",
+        "{mount}/processes"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "workflow_id"
+      ],
+      "unlocks": [
+        "request.list"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "request.list",
+      "object": "request",
+      "purpose": "Yêu cầu/đơn (chờ duyệt)",
+      "paths": [
+        "{mount}/requests",
+        "{mount}/workflows/requests",
+        "{mount}/approvals/requests"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "request_id"
+      ],
+      "unlocks": [
+        "request.approve"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "type": "string",
+        "reason": "string"
+      }
+    },
+    {
+      "id": "request.approve",
+      "object": "request",
+      "purpose": "Duyệt/từ chối yêu cầu (đa-role)",
+      "paths": [
+        "{mount}/requests/{id}/approve",
+        "{mount}/requests/{id}/reject",
+        "{mount}/approvals/{id}/decision"
+      ],
+      "methods": [
+        "POST",
+        "PUT"
+      ],
+      "inputs": [
+        "request.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "approve",
+      "quirk": "approval_state_gate"
+    },
+    {
+      "id": "document.list",
+      "object": "document",
+      "purpose": "Tài liệu",
+      "paths": [
+        "{mount}/documents",
+        "{mount}/Documents",
+        "{mount}/files"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "doc_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "document.detail",
+      "object": "document",
+      "purpose": "Tải/sửa tài liệu",
+      "paths": [
+        "{mount}/documents/{id}",
+        "{mount}/documents/{id}/download"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "document.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "report.list",
+      "object": "report",
+      "purpose": "Báo cáo",
+      "paths": [
+        "{mount}/reports",
+        "{mount}/Reports"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "report_id"
+      ],
+      "unlocks": [
+        "report.export"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "report.export",
+      "object": "report",
+      "purpose": "Xuất báo cáo",
+      "paths": [
+        "{mount}/reports/{id}/export",
+        "{mount}/reports/{id}/download",
+        "{mount}/reports/export"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "report.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "export"
+    },
+    {
+      "id": "dashboard.read",
+      "object": "dashboard",
+      "purpose": "Bảng điều khiển/thống kê",
+      "paths": [
+        "{mount}/dashboard",
+        "{mount}/stats",
+        "{mount}/metrics",
+        "{mount}/summary"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "read"
+    },
+    {
+      "id": "notification.list",
+      "object": "notification",
+      "purpose": "Thông báo",
+      "paths": [
+        "{mount}/notifications",
+        "{mount}/me/notifications"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "comment.list",
+      "object": "comment",
+      "purpose": "Bình luận (chung)",
+      "paths": [
+        "{mount}/comments",
+        "{mount}/Comments"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "tag.list",
+      "object": "tag",
+      "purpose": "Nhãn",
+      "paths": [
+        "{mount}/tags",
+        "{mount}/labels"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "audit.list",
+      "object": "audit",
+      "purpose": "Nhật ký kiểm toán",
+      "paths": [
+        "{mount}/audit",
+        "{mount}/audit-logs",
+        "{mount}/logs",
+        "{mount}/activity"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list",
+      "auth": "admin",
+      "quirk": "admin_only"
+    },
+    {
+      "id": "setting.list",
+      "object": "setting",
+      "purpose": "Cấu hình",
+      "paths": [
+        "{mount}/settings",
+        "{mount}/config",
+        "{mount}/admin/settings"
+      ],
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail",
+      "auth": "admin",
+      "quirk": "admin_only"
+    },
+    {
+      "id": "webhook.list",
+      "object": "webhook",
+      "purpose": "Webhook",
+      "paths": [
+        "{mount}/webhooks",
+        "{mount}/hooks"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "webhook_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "token.list",
+      "object": "token",
+      "purpose": "API token của người dùng",
+      "paths": [
+        "{mount}/users/{id}/tokens",
+        "{mount}/tokens",
+        "{mount}/api-keys"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "inputs": [
+        "user.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "session.list",
+      "object": "session",
+      "purpose": "Phiên đăng nhập",
+      "paths": [
+        "{mount}/sessions",
+        "{mount}/users/{id}/sessions"
+      ],
+      "methods": [
+        "GET",
+        "DELETE"
+      ],
+      "inputs": [
+        "user.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list"
+    },
+    {
+      "id": "export.bulk",
+      "object": "export",
+      "purpose": "Xuất dữ liệu hàng loạt",
+      "paths": [
+        "{mount}/export",
+        "{mount}/exports",
+        "{mount}/bulk/export"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "export",
+      "auth": "admin"
+    },
+    {
+      "id": "search.global",
+      "object": "search",
+      "purpose": "Tìm kiếm toàn cục",
+      "paths": [
+        "{mount}/search",
+        "{mount}/v1/search"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "search",
+      "params": {
+        "q": "string",
+        "type": "string"
+      }
+    },
+    {
+      "id": "health.status",
+      "object": "platform",
+      "purpose": "Health/version",
+      "paths": [
+        "{mount}/health",
+        "{mount}/healthz",
+        "{mount}/status",
+        "{mount}/version"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "read"
+    }
+  ]
+}

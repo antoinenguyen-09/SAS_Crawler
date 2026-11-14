@@ -1,0 +1,988 @@
+{
+  "domain": "healthcare",
+  "version": 1,
+  "description": "EMR/EHR + FHIR R4: patients, encounters, appointments, clinical records, billing — what every medical record system exposes.",
+  "match_hints": [
+    "patient",
+    "encounter",
+    "appointment",
+    "provider",
+    "practitioner",
+    "fhir",
+    "clinical",
+    "ehr",
+    "emr",
+    "medication",
+    "prescription",
+    "observation",
+    "immunization",
+    "allergy",
+    "facility",
+    "vital",
+    "diagnosis",
+    "insurance",
+    "portal"
+  ],
+  "vars": {
+    "pid": "1",
+    "eid": "1",
+    "id": "1",
+    "uuid": "1",
+    "site": "default",
+    "list_name": "state"
+  },
+  "relations": {
+    "patient": [
+      "encounter",
+      "document",
+      "allergy",
+      "medication",
+      "prescription",
+      "immunization",
+      "vital",
+      "problem",
+      "insurance",
+      "appointment",
+      "soap_note",
+      "procedure",
+      "lab_order",
+      "message"
+    ],
+    "encounter": [
+      "soap_note",
+      "vital",
+      "procedure",
+      "diagnosis"
+    ],
+    "appointment": [
+      "status"
+    ],
+    "Patient": [
+      "Encounter",
+      "Observation",
+      "Condition",
+      "MedicationRequest",
+      "AllergyIntolerance",
+      "Immunization",
+      "Procedure",
+      "DocumentReference",
+      "DiagnosticReport",
+      "Coverage",
+      "CarePlan"
+    ]
+  },
+  "quirks": {
+    "pid_required": "Hầu hết /patient/{pid}/* cần pid THẬT: GET /patient (list) lấy pid, hoặc tạo 1 patient trước. Không có patient -> 400/404.",
+    "oauth2_registration": "REST/FHIR sau OAuth2: đăng ký client (RFC7591 POST /oauth2/{site}/registration) rồi password-grant; scope cần 'openid api:oemr' (standard) hoặc 'user/*.read' (FHIR). Xem recipe.oauth2.register.",
+    "fhir_capitalcase": "FHIR resource viết HOA chuẩn (Patient/Encounter/Observation); standard API tier viết thường (patient/encounter). Giữ cả hai alias.",
+    "site_param": "Trang /interface|/portal (không phải API) cần ?site=default, thiếu -> 400.",
+    "fhir_search_params": "FHIR search dùng query chuẩn (?patient=, ?_id=, ?status=, ?date=) — list không cần id."
+  },
+  "features": [
+    {
+      "id": "patient.list",
+      "object": "patient",
+      "purpose": "Danh sách/tạo bệnh nhân",
+      "paths": [
+        "{mount}/patient",
+        "{mount}/patients",
+        "/api/patient"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "pid"
+      ],
+      "unlocks": [
+        "patient.detail",
+        "encounter.list",
+        "appointment.list"
+      ],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "fname": "string",
+        "lname": "string",
+        "DOB": "date",
+        "sex": "string"
+      },
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_offset": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "patient.detail",
+      "object": "patient",
+      "purpose": "Chi tiết/sửa bệnh nhân",
+      "paths": [
+        "{mount}/patient/{pid}",
+        "/api/patient/{pid}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "PATCH"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail",
+      "id_sources": {
+        "{pid}": "patient.list.response"
+      }
+    },
+    {
+      "id": "patient.search",
+      "object": "patient",
+      "purpose": "Tìm bệnh nhân",
+      "paths": [
+        "{mount}/patient",
+        "{mount}/patient/search"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "search",
+      "params": {
+        "fname": "string",
+        "lname": "string",
+        "DOB": "date"
+      }
+    },
+    {
+      "id": "encounter.list",
+      "object": "encounter",
+      "purpose": "Lần khám của bệnh nhân",
+      "paths": [
+        "{mount}/patient/{pid}/encounter",
+        "{mount}/encounter"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [
+        "eid"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "date": "date",
+        "reason": "string",
+        "facility_id": "int"
+      },
+      "id_sources": {
+        "{pid}": "patient.list.response"
+      }
+    },
+    {
+      "id": "encounter.detail",
+      "object": "encounter",
+      "purpose": "Chi tiết lần khám",
+      "paths": [
+        "{mount}/patient/{pid}/encounter/{eid}",
+        "{mount}/encounter/{eid}"
+      ],
+      "methods": [
+        "GET",
+        "PUT"
+      ],
+      "inputs": [
+        "encounter.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "encounter.soap",
+      "object": "soap_note",
+      "purpose": "Ghi chú SOAP trong lần khám",
+      "paths": [
+        "{mount}/patient/{pid}/encounter/{eid}/soap_note"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "encounter.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header"
+    },
+    {
+      "id": "encounter.vital",
+      "object": "vital",
+      "purpose": "Sinh hiệu (mạch/huyết áp/nhiệt độ)",
+      "paths": [
+        "{mount}/patient/{pid}/encounter/{eid}/vital",
+        "{mount}/patient/{pid}/vital"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "encounter.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "bps": "int",
+        "bpd": "int",
+        "pulse": "int",
+        "temperature": "float"
+      }
+    },
+    {
+      "id": "appointment.list",
+      "object": "appointment",
+      "purpose": "Lịch hẹn",
+      "paths": [
+        "{mount}/appointment",
+        "{mount}/patient/{pid}/appointment",
+        "/api/appointment"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "appt_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "pc_eventDate": "date",
+        "pc_startTime": "time",
+        "pid": "int"
+      },
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_offset": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "appointment.detail",
+      "object": "appointment",
+      "purpose": "Chi tiết/huỷ lịch hẹn",
+      "paths": [
+        "{mount}/appointment/{id}"
+      ],
+      "methods": [
+        "GET",
+        "PUT",
+        "DELETE"
+      ],
+      "inputs": [
+        "appointment.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "provider.list",
+      "object": "provider",
+      "purpose": "Bác sĩ/nhân viên y tế",
+      "paths": [
+        "{mount}/provider",
+        "{mount}/practitioner",
+        "/api/provider"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "provider_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "params": {
+        "page": "int",
+        "limit": "int",
+        "_offset": "int",
+        "_sort": "string"
+      }
+    },
+    {
+      "id": "facility.list",
+      "object": "facility",
+      "purpose": "Cơ sở y tế",
+      "paths": [
+        "{mount}/facility",
+        "{mount}/facilities"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "facility_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "document.list",
+      "object": "document",
+      "purpose": "Tài liệu bệnh nhân",
+      "paths": [
+        "{mount}/patient/{pid}/document",
+        "{mount}/document"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [
+        "doc_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "document.detail",
+      "object": "document",
+      "purpose": "Tải tài liệu",
+      "paths": [
+        "{mount}/patient/{pid}/document/{id}",
+        "{mount}/document/{id}/download"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [
+        "document.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "allergy.list",
+      "object": "allergy",
+      "purpose": "Dị ứng",
+      "paths": [
+        "{mount}/patient/{pid}/allergy",
+        "{mount}/allergy"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create",
+      "body": {
+        "title": "string",
+        "diagnosis": "string"
+      }
+    },
+    {
+      "id": "medication.list",
+      "object": "medication",
+      "purpose": "Thuốc đang dùng",
+      "paths": [
+        "{mount}/patient/{pid}/medication",
+        "{mount}/medication"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "prescription.list",
+      "object": "prescription",
+      "purpose": "Đơn thuốc",
+      "paths": [
+        "{mount}/prescription",
+        "{mount}/patient/{pid}/prescription"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [
+        "rx_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "immunization.list",
+      "object": "immunization",
+      "purpose": "Tiêm chủng",
+      "paths": [
+        "{mount}/patient/{pid}/immunization",
+        "{mount}/immunization"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "problem.list",
+      "object": "problem",
+      "purpose": "Vấn đề/chẩn đoán",
+      "paths": [
+        "{mount}/patient/{pid}/medical_problem",
+        "{mount}/patient/{pid}/problem"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "procedure.list",
+      "object": "procedure",
+      "purpose": "Thủ thuật",
+      "paths": [
+        "{mount}/patient/{pid}/procedure",
+        "{mount}/procedure"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "insurance.list",
+      "object": "insurance",
+      "purpose": "Bảo hiểm của bệnh nhân",
+      "paths": [
+        "{mount}/patient/{pid}/insurance",
+        "{mount}/insurance"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "lab.order",
+      "object": "lab_order",
+      "purpose": "Chỉ định xét nghiệm",
+      "paths": [
+        "{mount}/patient/{pid}/lab_order",
+        "{mount}/lab_order",
+        "{mount}/procedure_order"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [
+        "order_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "lab.result",
+      "object": "lab_result",
+      "purpose": "Kết quả xét nghiệm",
+      "paths": [
+        "{mount}/patient/{pid}/lab_result",
+        "{mount}/lab_result"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list"
+    },
+    {
+      "id": "list.lookup",
+      "object": "list",
+      "purpose": "Danh mục tra cứu (state/country/...)",
+      "paths": [
+        "{mount}/list/{list_name}",
+        "{mount}/lists/{list_name}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "message.list",
+      "object": "message",
+      "purpose": "Tin nhắn/portal",
+      "paths": [
+        "{mount}/patient/{pid}/message",
+        "{mount}/message",
+        "/portal/messages"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [
+        "patient.list"
+      ],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "list-create"
+    },
+    {
+      "id": "user.me",
+      "object": "user",
+      "purpose": "Người dùng hiện tại/token",
+      "paths": [
+        "{mount}/user",
+        "{mount}/me",
+        "{mount}/whoami"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [
+        "user_id"
+      ],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "detail"
+    },
+    {
+      "id": "version.info",
+      "object": "platform",
+      "purpose": "Phiên bản API",
+      "paths": [
+        "{mount}/version",
+        "{mount}/product",
+        "/api/version"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "allow_header",
+      "action": "read"
+    },
+    {
+      "id": "fhir.metadata",
+      "object": "CapabilityStatement",
+      "purpose": "FHIR capability statement (liệt kê resource)",
+      "paths": [
+        "{rest}/metadata",
+        "{rest}/CapabilityStatement"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [
+        "fhir_resources"
+      ],
+      "unlocks": [
+        "fhir.patient",
+        "fhir.encounter",
+        "fhir.observation"
+      ],
+      "verify_by": "safe_probe",
+      "action": "read"
+    },
+    {
+      "id": "fhir.patient",
+      "object": "Patient",
+      "purpose": "FHIR Patient",
+      "paths": [
+        "{rest}/Patient",
+        "{rest}/Patient/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST",
+        "PUT"
+      ],
+      "inputs": [],
+      "outputs": [
+        "fhir_pid"
+      ],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list-create",
+      "params": {
+        "_id": "string",
+        "name": "string",
+        "birthdate": "date",
+        "gender": "string"
+      },
+      "id_sources": {
+        "{id}": "fhir.patient.response"
+      }
+    },
+    {
+      "id": "fhir.encounter",
+      "object": "Encounter",
+      "purpose": "FHIR Encounter",
+      "paths": [
+        "{rest}/Encounter",
+        "{rest}/Encounter/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list-create",
+      "params": {
+        "patient": "string",
+        "_id": "string"
+      }
+    },
+    {
+      "id": "fhir.observation",
+      "object": "Observation",
+      "purpose": "FHIR Observation (xét nghiệm/sinh hiệu)",
+      "paths": [
+        "{rest}/Observation",
+        "{rest}/Observation/{id}"
+      ],
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list-create",
+      "params": {
+        "patient": "string",
+        "category": "string",
+        "code": "string"
+      }
+    },
+    {
+      "id": "fhir.condition",
+      "object": "Condition",
+      "purpose": "FHIR Condition (chẩn đoán)",
+      "paths": [
+        "{rest}/Condition",
+        "{rest}/Condition/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list",
+      "params": {
+        "patient": "string"
+      }
+    },
+    {
+      "id": "fhir.medicationrequest",
+      "object": "MedicationRequest",
+      "purpose": "FHIR MedicationRequest",
+      "paths": [
+        "{rest}/MedicationRequest",
+        "{rest}/MedicationRequest/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list",
+      "params": {
+        "patient": "string"
+      }
+    },
+    {
+      "id": "fhir.allergy",
+      "object": "AllergyIntolerance",
+      "purpose": "FHIR AllergyIntolerance",
+      "paths": [
+        "{rest}/AllergyIntolerance",
+        "{rest}/AllergyIntolerance/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list",
+      "params": {
+        "patient": "string"
+      }
+    },
+    {
+      "id": "fhir.immunization",
+      "object": "Immunization",
+      "purpose": "FHIR Immunization",
+      "paths": [
+        "{rest}/Immunization",
+        "{rest}/Immunization/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list",
+      "params": {
+        "patient": "string"
+      }
+    },
+    {
+      "id": "fhir.procedure",
+      "object": "Procedure",
+      "purpose": "FHIR Procedure",
+      "paths": [
+        "{rest}/Procedure",
+        "{rest}/Procedure/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list",
+      "params": {
+        "patient": "string"
+      }
+    },
+    {
+      "id": "fhir.diagnosticreport",
+      "object": "DiagnosticReport",
+      "purpose": "FHIR DiagnosticReport",
+      "paths": [
+        "{rest}/DiagnosticReport",
+        "{rest}/DiagnosticReport/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list",
+      "params": {
+        "patient": "string"
+      }
+    },
+    {
+      "id": "fhir.documentreference",
+      "object": "DocumentReference",
+      "purpose": "FHIR DocumentReference",
+      "paths": [
+        "{rest}/DocumentReference",
+        "{rest}/DocumentReference/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list",
+      "params": {
+        "patient": "string"
+      }
+    },
+    {
+      "id": "fhir.appointment",
+      "object": "Appointment",
+      "purpose": "FHIR Appointment",
+      "paths": [
+        "{rest}/Appointment",
+        "{rest}/Appointment/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list"
+    },
+    {
+      "id": "fhir.practitioner",
+      "object": "Practitioner",
+      "purpose": "FHIR Practitioner",
+      "paths": [
+        "{rest}/Practitioner",
+        "{rest}/Practitioner/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list"
+    },
+    {
+      "id": "fhir.organization",
+      "object": "Organization",
+      "purpose": "FHIR Organization",
+      "paths": [
+        "{rest}/Organization",
+        "{rest}/Organization/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list"
+    },
+    {
+      "id": "fhir.coverage",
+      "object": "Coverage",
+      "purpose": "FHIR Coverage (bảo hiểm)",
+      "paths": [
+        "{rest}/Coverage",
+        "{rest}/Coverage/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list",
+      "params": {
+        "patient": "string"
+      }
+    },
+    {
+      "id": "fhir.location",
+      "object": "Location",
+      "purpose": "FHIR Location",
+      "paths": [
+        "{rest}/Location",
+        "{rest}/Location/{id}"
+      ],
+      "methods": [
+        "GET"
+      ],
+      "inputs": [],
+      "outputs": [],
+      "unlocks": [],
+      "verify_by": "safe_probe",
+      "action": "list"
+    }
+  ]
+}
