@@ -101,6 +101,11 @@ class Endpoint(BaseModel):
         default=None,
         description="Nơi UI gọi endpoint này: 'Menu > Submenu > button X' (do ui-crawler gán)",
     )
+    name: str | None = Field(
+        default=None,
+        description="Tên người-đọc: ui_path (breadcrumb) nếu có, không thì suy từ path "
+                    "(vd 'Approvals › Pending Count'). Điền ở RunStore.save_endpoints.",
+    )
 
     def merge(self, other: "Endpoint") -> "Endpoint":
         """Gộp 2 quan sát của cùng endpoint (union channels, nâng confidence)."""

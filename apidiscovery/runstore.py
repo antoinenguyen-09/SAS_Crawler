@@ -45,6 +45,9 @@ class RunStore:
 
     # ---- endpoints ----
     def save_endpoints(self, endpoints: list[Endpoint]) -> None:
+        from apidiscovery.naming import endpoint_name
+        for e in endpoints:                       # tên người-đọc (ui_path hoặc suy từ path)
+            e.name = endpoint_name(e.method.value, e.url, e.ui_path)
         data = [e.model_dump(mode="json") for e in endpoints]
         self._endpoints.write_text(
             json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
