@@ -198,10 +198,43 @@ def _attr(attrs: str, name: str):
     return m.group(1) if m else None
 
 
+# Một control trong form: <input …>, <select …>…</select>, <textarea …>.
+_CONTROL_RE = re.compile(r"<(input|select|textarea)\b([^>]*)>", re.I)
+_OPTION_RE = re.compile(r"<option\b[^>]*\bvalue\s*=\s*['\"]([^'\"]*)['\"]", re.I)
+
+
+def _parse_field_meta(body: str) -> list[dict]:
+    """[{name, type, required, value, options}] cho từng control có name (R3 — điền form).
+
+    type: input[type] / 'select' / 'textarea'. required: có thuộc tính `required`.
+    value: value mặc định (nếu có). options: value của <option> cho select (gợi ý hợp lệ).
+    """
+    out, seen = [], set()
+    for m in _CONTROL_RE.finditer(body or ""):
+        tag, attrs = m.group(1).lower(), m.group(2)
+        name = _attr(attrs, "name")
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        ftype = (_attr(attrs, "type") or ("select" if tag == "select" else
+                 "textarea" if tag == "textarea" else "text")).lower()
+        meta = {"name": name, "type": ftype,
+                "required": bool(re.search(r"\brequired\b", attrs, re.I)),
+                "value": _attr(attrs, "value") or ""}
+        if tag == "select":
+            # <select name=x>…</select>: lấy option sau vị trí này tới </select>.
+            tail = body[m.end():]
+            end = tail.lower().find("</select>")
+            opts = _OPTION_RE.findall(tail[:end] if end >= 0 else tail[:500])
+            meta["options"] = [o for o in opts if o]
+        out.append(meta)
+    return out
+
+
 def extract_forms(html: str, page_path: str = "/") -> list[dict]:
-    """Rút form HTML -> [{method, path, fields}]. page_path = path trang chứa form
-    (để resolve action tương đối). method chỉ GET/POST (HTML form), mặc định GET.
-    Bỏ action rỗng/asset/khác-host; field = name của input/select/textarea."""
+    """Rút form HTML -> [{method, path, fields, field_meta}]. page_path = path trang chứa
+    form (để resolve action tương đối). method chỉ GET/POST (HTML form), mặc định GET.
+    Bỏ action rỗng/asset/khác-host. `fields` = tên; `field_meta` = type/required/options."""
     by_key: dict[tuple, dict] = {}        # (method,path) -> form; giữ bản NHIỀU field hơn
     for m in _FORM_RE.finditer(html or ""):
         attrs, body = m.group(1), m.group(2)
@@ -219,14 +252,11 @@ def extract_forms(html: str, page_path: str = "/") -> list[dict]:
         action = action.split("?", 1)[0].split("#", 1)[0]
         if not action.startswith("/") or _is_asset(action):
             continue
-        fields, seen = [], set()
-        for fm in _FIELD_RE.finditer(body):
-            f = fm.group(1)
-            if f not in seen:
-                seen.add(f)
-                fields.append(f)
+        meta = _parse_field_meta(body)
+        fields = [d["name"] for d in meta]
         key = (method, action)
         prev = by_key.get(key)
         if prev is None or len(fields) > len(prev["fields"]):   # giữ form nhiều field hơn
-            by_key[key] = {"method": method, "path": action, "fields": fields}
+            by_key[key] = {"method": method, "path": action,
+                           "fields": fields, "field_meta": meta}
     return list(by_key.values())

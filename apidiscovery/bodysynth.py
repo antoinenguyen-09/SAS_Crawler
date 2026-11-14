@@ -120,3 +120,49 @@ def kitchen(pool: dict) -> dict:
     if u:
         b.update(to_user=u[0], delegate_to=u[0], assignee=u[0])
     return b
+
+
+# Giá trị mặc định theo KIỂU input HTML (R3 — điền form để submit thành công).
+_TYPE_VALUE = {
+    "email": "synth@demo.local", "password": "Passw0rd!123", "tel": "0123456789",
+    "number": 1, "range": 1, "url": "https://example.com", "search": "synth",
+    "date": "2024-01-01", "datetime-local": "2024-01-01T00:00", "time": "00:00",
+    "month": "2024-01", "week": "2024-W01", "color": "#000000", "text": "synth",
+    "textarea": "synth note", "checkbox": "on", "radio": "on",
+}
+
+
+def body_from_form(field_meta, pool=None) -> dict:
+    """Body từ field_meta của extract_forms: điền theo KIỂU + tên (type-aware).
+
+    - hidden: giữ `value` sẵn có (csrf/token… — đừng ghi đè bằng rác).
+    - select/radio: option đầu (giá trị hợp lệ) nếu có; không thì theo tên.
+    - còn lại: value theo input[type]; nếu type lạ -> suy theo TÊN (default_value).
+    Bỏ submit/button/reset/image/file (không phải dữ liệu, hoặc cần upload riêng).
+    """
+    pool = pool or {}
+    out = {}
+    for f in field_meta or []:
+        name = f.get("name")
+        if not name:
+            continue
+        ftype = (f.get("type") or "text").lower()
+        if ftype in ("submit", "button", "reset", "image", "file"):
+            continue
+        if ftype == "hidden":
+            out[name] = f.get("value") or default_value(name, pool)
+            continue
+        opts = f.get("options") or []
+        if ftype in ("select", "radio") and opts:
+            out[name] = opts[0]
+            continue
+        if ftype in _TYPE_VALUE:
+            # ưu tiên gợi ý theo TÊN khi tên giàu ngữ nghĩa (email/user/status…),
+            # nhưng kiểu number/date… thì kiểu THẮNG (tên không đoán nổi định dạng).
+            if ftype in ("text", "search", "textarea"):
+                out[name] = default_value(name, pool)
+            else:
+                out[name] = _TYPE_VALUE[ftype]
+            continue
+        out[name] = default_value(name, pool)
+    return out

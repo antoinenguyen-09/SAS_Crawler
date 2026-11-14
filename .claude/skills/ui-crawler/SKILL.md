@@ -20,11 +20,14 @@ Mặc định bắt **mọi request động cùng host** (lọc tài nguyên tĩ
 `/portal/…`) không còn bị bỏ sót. Method ghi (POST/PUT/PATCH/DELETE) luôn được bắt.
 Fallback crawl còn gom link trong **mọi iframe** (W5). Toán: `apidiscovery.capture` (test).
 
-## FORM = endpoint (a) — API không cần `/api/`
+## FORM = endpoint (a) + điền body theo KIỂU (R3)
 Mỗi `<form action= method=>` trên trang đã thăm là một endpoint (`POST /user/login`,
-form search, form tạo bản ghi…); field của form → body-schema cho synth. Thu HTML qua
-`on_response` (document), rút bằng `apidiscovery.extract.extract_forms` (test). KHÔNG submit
-→ không đổi dữ liệu. Muốn submit để lộ route ghi: `--submit-forms` (MUTATING, opt-in).
+form search, form tạo bản ghi…). `extract_forms` rút cả **field_meta** (type/required/
+options); `bodysynth.body_from_form` điền **theo KIỂU** (email→email, number→1, date→
+2024-01-01, select→option hợp lệ, hidden→giữ csrf) → body lưu vào `bodies.json` để synth
+replay có cơ hội 2xx (không phải chuỗi rỗng 400 ngay). Thu HTML qua `on_response` (document).
+KHÔNG submit → không đổi dữ liệu. Muốn submit thật để lộ route ghi + tạo state: `--submit-forms`
+(MUTATING, opt-in) — `_try_forms` cũng điền type-aware qua validation client.
 
 ## Ổn định & tiến độ
 - `_safe_goto`: thử `networkidle`, timeout thì lùi `domcontentloaded` → app polling/websocket

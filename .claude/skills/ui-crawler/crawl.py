@@ -24,6 +24,7 @@ import inspect
 import json
 from urllib.parse import urljoin, urlsplit
 
+from apidiscovery import bodysynth
 from apidiscovery.capture import is_capturable
 from apidiscovery.extract import extract_forms
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
@@ -39,6 +40,14 @@ def _default_capture(url, host, resource_type=None, method="GET"):
     lọc theo tài nguyên-tĩnh thay vì theo tiền tố path.
     """
     return is_capturable(url, host, resource_type, method)
+
+
+# Giá trị điền theo KIỂU input khi lái form bằng browser (khớp bodysynth._TYPE_VALUE).
+_FORM_FILL = {"email": "synth@demo.local", "password": "Passw0rd!123", "tel": "0123456789",
+              "number": "1", "range": "1", "url": "https://example.com", "search": "synth",
+              "date": "2024-01-01", "datetime-local": "2024-01-01T00:00", "time": "00:00",
+              "month": "2024-01", "week": "2024-W01", "color": "#000000",
+              "text": "synth", "textarea": "synth note"}
 
 
 def _try_forms(page, crumb, maxn=8):
@@ -68,14 +77,17 @@ def _try_forms(page, crumb, maxn=8):
                 try:
                     tag = inp.evaluate("e=>e.tagName")
                     if tag == "SELECT":
-                        inp.select_option(index=1)
+                        inp.select_option(index=1)   # option hợp lệ (bỏ index 0 = placeholder)
+                        continue
+                    itype = (inp.get_attribute("type") or
+                             ("textarea" if tag == "TEXTAREA" else "text")).lower()
+                    if itype in ("checkbox", "radio"):
+                        inp.check()
+                    elif itype in ("submit", "button", "reset", "image", "file", "hidden"):
+                        continue                     # không điền (hoặc cần upload riêng)
                     else:
-                        itype = (inp.get_attribute("type") or "text").lower()
-                        if itype in ("checkbox", "radio"):
-                            inp.check()
-                        else:
-                            inp.fill("synth@demo.local" if "mail" in itype
-                                     else "synth")
+                        # Điền theo KIỂU (R3) -> qua validation client (date/number/tel/url…).
+                        inp.fill(str(_FORM_FILL.get(itype, "synth")))
                 except Exception:
                     continue
             for sb in page.query_selector_all("button, .btn"):
@@ -395,7 +407,10 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
                 if k in seen_f:
                     continue
                 seen_f.add(k)
-                body = json.dumps({x: "" for x in fm["fields"]}) if fm["fields"] else None
+                # Body điền theo KIỂU field (R3) -> synth replay có cơ hội 2xx, không phải
+                # chuỗi rỗng 400 ngay. hidden giữ value (csrf), select lấy option hợp lệ.
+                filled = bodysynth.body_from_form(fm.get("field_meta"))
+                body = json.dumps(filled) if filled else None
                 captured.append({"method": fm["method"], "url": url, "body": body,
                                  "crumb": "Form > %s" % page_path})
                 form_eps += 1

@@ -146,3 +146,21 @@ def test_extract_forms_dedup_and_skip_asset():
     forms = extract_forms(html, "/")
     paths = [(f["method"], f["path"]) for f in forms]
     assert paths == [("POST", "/a")]          # dedup + bỏ asset
+
+
+# --- (R3) field metadata cho điền form thông minh ---------------------------
+
+def test_extract_forms_field_meta_types_required():
+    html = ('<form action="/new" method="post">'
+            '<input name="email" type="email" required>'
+            '<input name="age" type="number">'
+            '<input name="csrf" type="hidden" value="tok123">'
+            '<select name="kind"><option value="a">A</option><option value="b">B</option></select>'
+            '<textarea name="note"></textarea></form>')
+    f = extract_forms(html, "/new")[0]
+    meta = {d["name"]: d for d in f["field_meta"]}
+    assert meta["email"]["type"] == "email" and meta["email"]["required"] is True
+    assert meta["age"]["type"] == "number"
+    assert meta["csrf"]["type"] == "hidden" and meta["csrf"]["value"] == "tok123"
+    assert meta["kind"]["type"] == "select" and meta["kind"]["options"] == ["a", "b"]
+    assert meta["note"]["type"] == "textarea"
