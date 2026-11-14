@@ -33,13 +33,13 @@ from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
 from apidiscovery.targetkit import call_hook, load_adapter, load_target_config
 
 
-def _default_capture(url, host, resource_type=None, method="GET"):
-    """Mặc định: bắt mọi request động cùng host (không chỉ '/api') — W1.
+def _default_capture(url, host, resource_type=None, method="GET", allowed_hosts=frozenset()):
+    """Mặc định: bắt mọi request động cùng host (+ allowed_hosts cross-origin) — W1.
 
     App server-rendered (PHP/Rails/Django) gọi '/x.php', '/portal/…' chứ không '/api';
     lọc theo tài nguyên-tĩnh thay vì theo tiền tố path.
     """
-    return is_capturable(url, host, resource_type, method)
+    return is_capturable(url, host, resource_type, method, allowed_hosts)
 
 
 # Giá trị điền theo KIỂU input khi lái form bằng browser (khớp bodysynth._TYPE_VALUE).
@@ -300,6 +300,11 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
     from playwright.sync_api import sync_playwright
 
     host = urlsplit(base_url).netloc
+    # Cross-origin: SPA tách frontend/backend -> bắt cả netloc API khác (target.json.allowed_hosts
+    # + api_url). Không khai thì API ở origin khác bị bỏ (bench Saleor).
+    allowed_hosts = set(getattr(cfg, "allowed_hosts", None) or [])
+    if getattr(cfg, "api_url", None):
+        allowed_hosts.add(urlsplit(cfg.api_url).netloc)
     token = session.get("token")                 # cookie-session (browser-login) có thể thiếu token
     auth = {}
     if token:
@@ -326,7 +331,8 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
         def on_request(req):
             rtype = getattr(req, "resource_type", None)
             if not call_hook(adapter, "should_capture",
-                             _default_capture(req.url, host, rtype, req.method), req.url):
+                             _default_capture(req.url, host, rtype, req.method, allowed_hosts),
+                             req.url):
                 return
             body = None
             if req.method in ("POST", "PUT", "PATCH"):

@@ -38,15 +38,19 @@ def is_static_asset(path: str) -> bool:
 
 
 def is_capturable(url: str, host: str, resource_type: str | None = None,
-                  method: str = "GET") -> bool:
+                  method: str = "GET", allowed_hosts=frozenset()) -> bool:
     """request này có đáng bắt làm endpoint ứng viên không?
 
-    host: netloc của base_url (chỉ bắt cùng host -> không rò rỉ sang bên thứ ba).
-    resource_type: req.resource_type của Playwright (nếu có) -> lọc tài nguyên tĩnh.
+    host: netloc của base_url. `allowed_hosts`: netloc API khác được phép bắt — SPA
+    tách frontend/backend (frontend ở origin này, API ở origin/port khác) thì không
+    khai sẽ bắt 0 request API (bench Saleor). Chỉ bắt host + allowed_hosts (không rò
+    rỉ sang bên thứ ba lạ).
+    resource_type: req.resource_type của Playwright -> lọc tài nguyên tĩnh.
     method: GET mặc định; method ghi luôn được bắt.
     """
     parts = urlsplit(url)
-    if parts.netloc and host and parts.netloc != host:
+    permitted = ({host} if host else set()) | set(allowed_hosts or ())
+    if parts.netloc and permitted and parts.netloc not in permitted:
         return False
     if (method or "GET").upper() in WRITE_METHODS:
         return True

@@ -81,3 +81,9 @@ def test_candidates_guesses_off_web_prefixes():
     assert "/user/search" in c              # sibling off /user
     # và action trên path collection đã thấy
     assert "/admin/actions/jobs/history" in c
+
+
+def test_candidates_root_level_well_known_graphql():
+    c = guess.candidates({("GET", "/api/users")})
+    assert "/.well-known/openid-configuration" in c
+    assert "/graphql" in c and "/healthz" in c and "/metrics" in c

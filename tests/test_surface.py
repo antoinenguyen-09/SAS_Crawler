@@ -34,3 +34,13 @@ def test_mount_list_includes_site_prefixed(R4=None):
     assert "/apis/default/portal" in surface._MOUNTS
     g = surface.mount_grid(surface._MOUNTS, surface._CANARIES)
     assert "/apis/default/api/patient" in g       # canary EMR dưới mount site-prefixed
+
+
+def test_extract_ids_relay_edges():
+    payload = {"edges": [{"node": {"id": "UHJvZHVjdDox"}}, {"node": {"id": "UHJvZHVjdDoy"}}]}
+    assert surface.extract_ids(payload) == ["UHJvZHVjdDox", "UHJvZHVjdDoy"]
+
+
+def test_extract_ids_nested_envelope():
+    assert surface.extract_ids({"results": [{"id": 5}, {"uuid": "ab"}]}) == ["5", "ab"]
+    assert surface.extract_ids({"data": {"items": [{"id": 1}]}}) == ["1"]

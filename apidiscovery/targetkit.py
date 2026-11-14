@@ -49,6 +49,10 @@ class TargetConfig(BaseModel):
                                         description="Giá trị thật để điền graph (owner/repo/user…)")
     extra_headers: dict[str, str] = Field(default_factory=dict,
                                           description="Header bắt buộc (chống-CSRF…) suy từ quan sát")
+    api_url: str | None = Field(default=None,
+                                description="Base URL của API nếu KHÁC origin UI (SPA tách frontend/backend)")
+    allowed_hosts: list[str] = Field(default_factory=list,
+                                     description="netloc API khác được phép bắt khi crawl (cross-origin)")
     login_recipe: str | None = None
     notes: str | None = None
 

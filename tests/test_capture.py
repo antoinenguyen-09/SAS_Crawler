@@ -45,3 +45,18 @@ def test_is_static_asset_helper():
     assert is_static_asset("/a/b/c.woff2") is True
     assert is_static_asset("/a/b/c.php") is False
     assert is_static_asset("/a/b/c.css?x=1#y") is True
+
+
+# --- (Saleor) cross-origin: SPA tách frontend/backend ---------------------
+
+def test_cross_origin_allowed_host_captured():
+    # API ở origin/port khác -> bắt khi khai allowed_hosts.
+    assert is_capturable("http://api.acme.test/graphql", "app.acme.test",
+                         method="POST", allowed_hosts={"api.acme.test"}) is True
+    # host lạ KHÔNG trong allowlist -> bỏ.
+    assert is_capturable("http://evil.test/x", "app.acme.test",
+                         allowed_hosts={"api.acme.test"}) is False
+
+
+def test_same_host_still_captured_without_allowlist():
+    assert is_capturable("http://app.acme.test/api/x", "app.acme.test") is True

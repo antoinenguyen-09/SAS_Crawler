@@ -31,6 +31,9 @@ def main(argv=None) -> None:
     p.add_argument("--output-root", default="runs")
     p.add_argument("--add-account", action="append", metavar="ROLE:USER[:SECRET]", default=[],
                    help="khai báo thêm account (lặp); kiểu lỏng, tự chuẩn hoá")
+    p.add_argument("--api-url", help="base URL của API nếu KHÁC origin UI (SPA tách FE/BE)")
+    p.add_argument("--allowed-host", action="append", default=[],
+                   help="netloc khác được phép bắt khi crawl (cross-origin; lặp)")
     a = p.parse_args(argv)
 
     base_url = a.url
@@ -51,6 +54,19 @@ def main(argv=None) -> None:
     config = build_config(base_url, accounts, output_root=a.output_root)
     ws = Workspace.for_target(base_url, a.output_root)
     ws.write_json("run_manifest.json", run_manifest(config, str(ws.run_dir)))
+
+    # Cross-origin (SPA tách FE/BE): ghi api_url + allowed_hosts vào target.json của slug.
+    if a.api_url or a.allowed_host:
+        from urllib.parse import urlsplit
+        from apidiscovery.targetkit import load_target_config, save_target_config
+        tdir = str(pathlib.Path(ws.run_dir).parent)
+        tc = load_target_config(tdir)
+        hosts = set(tc.allowed_hosts) | set(a.allowed_host)
+        if a.api_url:
+            tc.api_url = a.api_url
+            hosts.add(urlsplit(a.api_url).netloc)
+        tc.allowed_hosts = sorted(h for h in hosts if h)
+        save_target_config(tdir, tc)
 
     print("Target     :", base_url)
     print("Roles      :", ", ".join(x.role.name for x in config.accounts) or "(none)")

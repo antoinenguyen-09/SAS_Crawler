@@ -55,8 +55,22 @@ def mount_grid(mounts, canaries):
     return out
 
 
-def extract_ids(records):
-    """Rút id thật từ list bản ghi (thử nhiều khoá id phổ biến)."""
+def extract_ids(payload):
+    """Rút id thật từ list phẳng, envelope lồng (items/results/data/records), hoặc Relay
+    edges[].node (GraphQL) — bench Saleor. Thử nhiều khoá id phổ biến."""
+    if isinstance(payload, dict):
+        if isinstance(payload.get("edges"), list):          # Relay connection
+            records = [e.get("node") for e in payload["edges"] if isinstance(e, dict)]
+        else:
+            inner = (payload.get("items") or payload.get("results")
+                     or payload.get("data") or payload.get("records"))
+            if isinstance(inner, dict):
+                return extract_ids(inner)                   # envelope lồng -> đệ quy
+            records = inner or []
+    elif isinstance(payload, list):
+        records = payload
+    else:
+        records = []
     ids = []
     for r in records if isinstance(records, list) else []:
         if isinstance(r, dict):
@@ -118,6 +132,21 @@ def run(run_dir, base_url, role, budget=220):
                     live_mounts.append(mount)
         if "/api" not in live_mounts:
             live_mounts.append("/api")             # luôn thử /api
+
+        # (1b) GraphQL: canary GET bỏ lỡ (GET /graphql thường trả playground HTML/400).
+        # Probe POST {__typename} -> 200/400 + body có 'data'/'errors' = mount GraphQL sống.
+        for gq in ("/graphql", "/graphql/", "/api/graphql", "/v1/graphql"):
+            try:
+                rg = c.post(urljoin(base_url.rstrip("/") + "/", gq.lstrip("/")),
+                            json={"query": "{__typename}"}, headers=H)
+                tried += 1
+                j = rg.json() if "json" in rg.headers.get("content-type", "").lower() else {}
+                if rg.status_code in (200, 400) and isinstance(j, dict) and ("data" in j or "errors" in j):
+                    _rec(gq, "surface:graphql")
+                    if gq not in live_mounts:
+                        live_mounts.append(gq)
+            except Exception:
+                continue
 
         # (2) resource dưới mount sống -> list -> id -> detail. (budget cho phase-2)
         tried2 = 0

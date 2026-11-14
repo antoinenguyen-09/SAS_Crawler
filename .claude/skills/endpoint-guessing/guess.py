@@ -180,6 +180,11 @@ def candidates(observed, extra_wordlist=(), exclude=None):
     # Đặt sớm vì rất trúng khi target là PHP; rỗng với app REST nên không hại.
     for p in php_candidates(observed):
         add(p)
+    # P1c — endpoint ROOT-LEVEL (không /api): .well-known/graphql/health/metrics (bench Saleor).
+    for p in ("/.well-known/openid-configuration", "/.well-known/oauth-authorization-server",
+              "/.well-known/jwks.json", "/.well-known/security.txt", "/graphql", "/graphql/",
+              "/health", "/healthz", "/ready", "/livez", "/metrics", "/version", "/status"):
+        add(p)
     # P2 — đổi version của mỗi resource gốc: /api/v2/users, /api/v1/projects...
     for ver in ("v1", "v2", "v3"):
         for res in roots:
