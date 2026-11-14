@@ -249,7 +249,9 @@ def run_synth(run_dir, base, role, protect_emails=(), allow_delete=False,
             except Exception:
                 return None
             audit.append({"method": m, "url": url, "status": r.status_code, "via": via})
-            if r.status_code == 422 and m in ("POST", "PUT", "PATCH"):   # (3) sửa 422
+            # (3) sửa lỗi validation: 422 VÀ 400 — nhiều framework (DRF/Rails/Spring/Express)
+            # trả 400 với chi tiết field thiếu, không chỉ 422 (bench Saleor).
+            if r.status_code in (400, 422) and m in ("POST", "PUT", "PATCH"):
                 try:
                     detail = str(r.json())
                 except Exception:

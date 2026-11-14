@@ -17,8 +17,8 @@ import argparse
 import re
 from urllib.parse import urljoin, urlsplit
 
-from apidiscovery.extract import (extract_forms, extract_paths, infer_mounts,
-                                  join_mounts, normalize_js)
+from apidiscovery.extract import (extract_forms, extract_paths, graphql_ops_from_js,
+                                  infer_mounts, join_mounts, normalize_js)
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
 
@@ -254,6 +254,16 @@ def harvest(base_url: str):
     for fm in extract_forms(html, urlsplit(base_url).path or "/"):
         mth = Method(fm["method"]) if fm["method"] in Method.__members__ else Method.GET
         _add(mth, urljoin(base_url, fm["path"]), "static harvest:form")
+    # GraphQL op từ JS (black-box, không cần introspection): nếu corpus có mount /graphql
+    # thì mỗi operation = endpoint POST <gql>#<kind>.<op> (giữ danh tính, không gộp).
+    gql_paths = [p for p in raw_paths if p.split("?", 1)[0].rstrip("/").endswith("graphql")]
+    if gql_paths:
+        gql_url = urljoin(base_url, sorted(gql_paths, key=len)[0])
+        ops = set()
+        for t in texts:
+            ops |= graphql_ops_from_js(t)
+        for kind, name in sorted(ops):
+            _add(Method.POST, "%s#%s.%s" % (gql_url, kind, name), "static harvest:graphql")
     # METHOD THẬT từ JS (apiRequest(path,body,'POST') / .post()/… — FIX-06): key 'M /tmpl'.
     for key in js_bodies:
         parts = key.split(" ", 1)

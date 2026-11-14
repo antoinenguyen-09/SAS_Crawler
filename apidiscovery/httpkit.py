@@ -256,3 +256,32 @@ def classify(status: int) -> Outcome:
     if status >= 500:
         return Outcome.BUG
     return Outcome.PRECOND_FAIL
+
+
+# GraphQL/JSON-RPC trả 200 nhưng BÁO LỖI trong body -> không phải "allowed" thật.
+_DENY_RE = re.compile(
+    r"permission_denied|unauthorized|forbidden|not_authenticated|access denied|"
+    r"need following permissions|insufficient (?:permission|scope)|must be (?:logged|authenticated)",
+    re.I)
+
+
+def classify_app_level(status: int, body) -> Outcome:
+    """Tinh chỉnh verdict theo BODY cho GraphQL/RPC (bench Saleor): HTTP 200 + errors.
+
+    - errors có mẫu từ-chối-quyền -> DENIED (không phải allowed!).
+    - errors nhưng không phải authz / data null -> PRECOND_FAIL (không kết luận quyền).
+    - còn lại -> theo status thường.
+    """
+    base = classify(status)
+    if base != Outcome.OK_2XX or not isinstance(body, dict):
+        return base
+    errs = body.get("errors")
+    if errs:
+        raw = str(errs)
+        if _DENY_RE.search(raw):
+            return Outcome.DENIED
+        return Outcome.PRECOND_FAIL          # có lỗi app nhưng không rõ authz
+    data = body.get("data")
+    if data is not None and isinstance(data, dict) and data and all(v is None for v in data.values()):
+        return Outcome.PRECOND_FAIL          # data toàn null -> không thực thi được
+    return base

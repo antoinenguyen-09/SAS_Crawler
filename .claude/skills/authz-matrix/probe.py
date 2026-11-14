@@ -19,7 +19,7 @@ import re
 from urllib.parse import urljoin, urlsplit
 
 from apidiscovery import idpool
-from apidiscovery.httpkit import auth_header, classify, fetch_auth_fallback
+from apidiscovery.httpkit import auth_header, classify, classify_app_level, fetch_auth_fallback
 from apidiscovery.models.observation import ObservationRow, Outcome
 from apidiscovery.runstore import RunStore
 from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
@@ -132,9 +132,17 @@ def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None,
                         json=body if method not in _SAFE_METHODS else None)
                 except Exception:
                     continue
+                # 200 từ GraphQL/RPC có thể là từ-chối-quyền trong body (errors) — đọc body
+                # để KHÔNG gán 'allowed' oan (bench Saleor). Chỉ parse khi 200 + JSON.
+                outcome = classify(resp.status_code)
+                if 200 <= resp.status_code < 300 and "json" in resp.headers.get("content-type", "").lower():
+                    try:
+                        outcome = classify_app_level(resp.status_code, resp.json())
+                    except Exception:
+                        pass
                 table.add(ObservationRow(
                     endpoint_template_key=list(key), actor_role=role,
-                    outcome=classify(resp.status_code), status_code=resp.status_code))
+                    outcome=outcome, status_code=resp.status_code))
                 n += 1
     store.save_table(table)
     return n

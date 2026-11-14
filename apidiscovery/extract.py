@@ -271,3 +271,17 @@ def extract_forms(html: str, page_path: str = "/") -> list[dict]:
             by_key[key] = {"method": method, "path": action,
                            "fields": fields, "field_meta": meta}
     return list(by_key.values())
+
+
+# GraphQL operation ĐỊNH NGHĨA trong JS bundle (black-box, KHÔNG cần introspection):
+# 'query ProductList {' / 'mutation CheckoutCreate(' -> (kind, name). Theo sau phải là
+# '(' (args) hoặc '{' (selection) để tránh bắt nhầm từ 'query'/'mutation' trong văn xuôi.
+_GQL_DOC_RE = re.compile(r"\b(query|mutation|subscription)\s+([A-Za-z_]\w*)\s*[({]")
+
+
+def graphql_ops_from_js(text: str) -> set:
+    """Tập (kind, operationName) khai trong corpus JS. Dùng khi introspection bị tắt."""
+    out = set()
+    for m in _GQL_DOC_RE.finditer(text or ""):
+        out.add((m.group(1).lower(), m.group(2)))
+    return out
