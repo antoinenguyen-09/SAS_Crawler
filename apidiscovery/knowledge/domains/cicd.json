@@ -1,0 +1,2867 @@
+{
+ "domain": "cicd",
+ "version": 1,
+ "description": "Git-forge / CI-CD platform: repositories, branches, commits, pull requests, issues, releases, orgs, teams, packages, actions. Áp dụng cho mọi sản phẩm họ này (không phụ thuộc một nhà cung cấp).",
+ "match_hints": [
+  "repository",
+  "commit",
+  "branch",
+  "pull request",
+  "merge",
+  "issue",
+  "fork",
+  "pipeline",
+  "milestone",
+  "webhook"
+ ],
+ "vars": {
+  "owner": "{org}",
+  "repo": "string",
+  "user": "string",
+  "branch": "main",
+  "tag": "v1",
+  "index": "1",
+  "id": "1"
+ },
+ "features": [
+  {
+   "id": "misc.version",
+   "object": "platform",
+   "action": "read",
+   "purpose": "Phiên bản API",
+   "usage": "GET",
+   "paths": [
+    "{mount}/version",
+    "{mount}/versions",
+    "/api/version"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [
+    "version"
+   ],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "misc.markup",
+   "object": "platform",
+   "action": "render",
+   "purpose": "Render markdown/html",
+   "usage": "POST body text",
+   "paths": [
+    "{mount}/markdown",
+    "{mount}/markup",
+    "{mount}/markdown/raw"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "misc.settings",
+   "object": "platform",
+   "action": "read",
+   "purpose": "Cấu hình API công khai",
+   "paths": [
+    "{mount}/settings/api",
+    "{mount}/settings",
+    "{mount}/settings/ui",
+    "{mount}/settings/attachment",
+    "{mount}/settings/repository"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "misc.nodeinfo",
+   "object": "platform",
+   "purpose": "Metadata instance",
+   "paths": [
+    "{mount}/nodeinfo"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "misc.signingkey",
+   "object": "platform",
+   "purpose": "Khóa ký public",
+   "paths": [
+    "{mount}/signing-key",
+    "{mount}/signing-key/{id}",
+    "{mount}/signing-key.gpg",
+    "{mount}/signing-key.pub"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "misc.gitignore",
+   "object": "template",
+   "purpose": "Template .gitignore",
+   "paths": [
+    "{mount}/gitignore/templates",
+    "{mount}/gitignore/templates/{name}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [
+    "repo.create"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "misc.licenses",
+   "object": "template",
+   "purpose": "Template license",
+   "paths": [
+    "{mount}/licenses",
+    "{mount}/licenses/{name}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [
+    "repo.create"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "misc.labeltemplates",
+   "object": "template",
+   "purpose": "Template label",
+   "paths": [
+    "{mount}/labeltemplates",
+    "{mount}/labeltemplates/{name}",
+    "{mount}/issuetemplates",
+    "{mount}/issuetemplates/{name}",
+    "{mount}/label/templates",
+    "{mount}/label/templates/{name}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [
+    "label.create"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "misc.activity",
+   "object": "activity",
+   "purpose": "Feed hoạt động công khai",
+   "paths": [
+    "{mount}/activities/feeds",
+    "{mount}/feeds",
+    "{mount}/events"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.search",
+   "object": "user",
+   "purpose": "Tìm user",
+   "paths": [
+    "{mount}/users/search",
+    "{mount}/users",
+    "{mount}/search/users"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [
+    "user_ids",
+    "usernames"
+   ],
+   "unlocks": [
+    "user.detail"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.detail",
+   "object": "user",
+   "purpose": "Hồ sơ user",
+   "paths": [
+    "{mount}/users/{user}",
+    "{mount}/users/{user}/profile"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "user.search"
+   ],
+   "outputs": [
+    "user_detail"
+   ],
+   "unlocks": [
+    "user.repos",
+    "user.orgs"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.repos",
+   "object": "repo",
+   "purpose": "Repo công khai của user",
+   "paths": [
+    "{mount}/users/{user}/repos",
+    "{mount}/users/{user}/projects"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "user.detail"
+   ],
+   "outputs": [
+    "repo_ids"
+   ],
+   "unlocks": [
+    "repo.detail"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.orgs",
+   "object": "org",
+   "purpose": "Org của user",
+   "paths": [
+    "{mount}/users/{user}/orgs"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "user.detail"
+   ],
+   "outputs": [
+    "org_ids"
+   ],
+   "unlocks": [
+    "org.detail"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.followers",
+   "object": "user",
+   "purpose": "Follower/Following",
+   "paths": [
+    "{mount}/users/{user}/followers",
+    "{mount}/users/{user}/following",
+    "{mount}/users/{user}/following/{user2}",
+    "{mount}/users/{user}/following/{target}",
+    "{mount}/users/{user}/activities/feeds",
+    "{mount}/users/{user}/orgs/{org}/permissions"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "user.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.gpgkeys",
+   "object": "gpgkey",
+   "purpose": "Khóa GPG của user",
+   "paths": [
+    "{mount}/users/{user}/gpg_keys",
+    "{mount}/users/{user}/gpg_keys/{id}"
+   ],
+   "methods": [
+    "GET",
+    "DELETE"
+   ],
+   "inputs": [
+    "user.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.sshkeys",
+   "object": "sshkey",
+   "purpose": "Khóa SSH của user",
+   "paths": [
+    "{mount}/users/{user}/ssh_keys",
+    "{mount}/users/{user}/keys",
+    "{mount}/users/{user}/ssh_keys/{id}"
+   ],
+   "methods": [
+    "GET",
+    "DELETE"
+   ],
+   "inputs": [
+    "user.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.tokens",
+   "object": "token",
+   "purpose": "Token API của user (admin)",
+   "paths": [
+    "{mount}/users/{user}/tokens",
+    "{mount}/users/{user}/tokens/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "user.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.blocks",
+   "object": "user",
+   "purpose": "User bị chặn",
+   "paths": [
+    "{mount}/users/{user}/blocks"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.heatmap",
+   "object": "user",
+   "purpose": "Lịch sử đóng góp",
+   "paths": [
+    "{mount}/users/{user}/heatmap",
+    "{mount}/users/{user}/statistics"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "user.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.hovercard",
+   "object": "user",
+   "purpose": "Thẻ hover user",
+   "paths": [
+    "{mount}/users/{user}/hovercard"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "user.starred",
+   "object": "repo",
+   "purpose": "Repo user đã star",
+   "paths": [
+    "{mount}/users/{user}/starred",
+    "{mount}/users/{user}/subscriptions"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.profile",
+   "object": "user",
+   "purpose": "Hồ sơ bản thân",
+   "paths": [
+    "{mount}/user",
+    "{mount}/me",
+    "{mount}/user/profile",
+    "{mount}/user/avatar",
+    "{mount}/user/orgs",
+    "{mount}/user/teams",
+    "{mount}/user/times",
+    "{mount}/user/stopwatches",
+    "{mount}/user/hooks",
+    "{mount}/user/hooks/{id}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [
+    "my_user_id"
+   ],
+   "unlocks": [
+    "me.repos"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.repos",
+   "object": "repo",
+   "action": "list-create",
+   "purpose": "Repo của tôi + tạo repo mới",
+   "paths": [
+    "{mount}/user/repos",
+    "{mount}/user/projects"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [
+    "repo_ids"
+   ],
+   "unlocks": [
+    "repo.detail",
+    "branch.create",
+    "issue.create"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.emails",
+   "object": "email",
+   "purpose": "Email của tôi (CRUD)",
+   "paths": [
+    "{mount}/user/emails",
+    "{mount}/user/emails/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.gpgkeys",
+   "object": "gpgkey",
+   "purpose": "GPG keys của tôi (CRUD)",
+   "paths": [
+    "{mount}/user/gpg_keys",
+    "{mount}/user/gpg_keys/{id}",
+    "{mount}/user/gpg_key_token",
+    "{mount}/user/gpg_key_verify"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.sshkeys",
+   "object": "sshkey",
+   "purpose": "SSH keys của tôi (CRUD)",
+   "paths": [
+    "{mount}/user/ssh_keys",
+    "{mount}/user/keys",
+    "{mount}/user/ssh_keys/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "body": {
+    "key": "string (ssh public key)",
+    "title": "string"
+   },
+   "sample": {
+    "key": "ssh-ed25519 AAAA x",
+    "title": "bench"
+   },
+   "auth": "user",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.applications",
+   "object": "oauthapp",
+   "purpose": "OAuth app của tôi",
+   "paths": [
+    "{mount}/user/applications",
+    "{mount}/user/applications/oauth2",
+    "{mount}/user/applications/{id}",
+    "{mount}/user/applications/oauth2/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.following",
+   "object": "user",
+   "purpose": "Theo dõi/ bỏ theo dõi",
+   "paths": [
+    "{mount}/user/following/{user}",
+    "{mount}/user/following",
+    "{mount}/user/followers"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "auth",
+    "user.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.starred",
+   "object": "repo",
+   "purpose": "Star/ unstar repo",
+   "paths": [
+    "{mount}/user/starred/{owner}/{repo}",
+    "{mount}/user/starred",
+    "{mount}/user/subscriptions/{owner}/{repo}",
+    "{mount}/user/subscriptions"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.notifications",
+   "object": "notification",
+   "purpose": "Thông báo của tôi (đọc/đánh dấu)",
+   "paths": [
+    "{mount}/notifications",
+    "{mount}/user/notifications",
+    "{mount}/notifications/{id}",
+    "{mount}/user/notifications/{id}",
+    "{mount}/notifications/new",
+    "{mount}/notifications/threads/{id}"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "PATCH"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.settings",
+   "object": "user",
+   "purpose": "Cài đặt của tôi",
+   "paths": [
+    "{mount}/user/settings"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "PUT"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.blocks",
+   "object": "user",
+   "purpose": "Chặn user khác",
+   "paths": [
+    "{mount}/user/blocks",
+    "{mount}/user/blocks/{user}"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.quota",
+   "object": "platform",
+   "purpose": "Hạn mức của tôi",
+   "paths": [
+    "{mount}/user/quota",
+    "{mount}/user/quota/used"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "me.actions",
+   "object": "run",
+   "purpose": "CI runs của tôi",
+   "paths": [
+    "{mount}/user/actions/runs",
+    "{mount}/user/actions/runs/{id}",
+    "{mount}/user/actions/tasks",
+    "{mount}/user/actions/tasks/{id}",
+    "{mount}/user/actions/artifacts",
+    "{mount}/user/actions/jobs",
+    "{mount}/user/actions/runners",
+    "{mount}/user/actions/runners/registration-token",
+    "{mount}/user/actions/runners/{runner_id}",
+    "{mount}/user/actions/secrets/{secretname}",
+    "{mount}/user/actions/variables",
+    "{mount}/user/actions/variables/{variablename}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "org.list",
+   "object": "org",
+   "purpose": "Danh sách org (admin)",
+   "paths": [
+    "{mount}/admin/orgs",
+    "{mount}/orgs"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [
+    "org_ids"
+   ],
+   "unlocks": [
+    "org.detail"
+   ],
+   "body": {
+    "username": "string"
+   },
+   "sample": {
+    "username": "x"
+   },
+   "auth": "admin",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "org.detail",
+   "object": "org",
+   "purpose": "Chi tiết org (CRUD)",
+   "paths": [
+    "{mount}/orgs/{org}",
+    "{mount}/organizations/{org}",
+    "{mount}/orgs/{org}/rename",
+    "{mount}/orgs/{org}/activities/feeds",
+    "{mount}/orgs/{org}/teams/search",
+    "{mount}/org/{org}/repos",
+    "{mount}/orgs/{org}/actions/jobs",
+    "{mount}/orgs/{org}/actions/runners",
+    "{mount}/orgs/{org}/actions/runners/registration-token",
+    "{mount}/orgs/{org}/actions/runners/{runner_id}",
+    "{mount}/orgs/{org}/actions/runs",
+    "{mount}/orgs/{org}/actions/secrets",
+    "{mount}/orgs/{org}/actions/secrets/{secretname}",
+    "{mount}/orgs/{org}/actions/variables",
+    "{mount}/orgs/{org}/actions/variables/{variablename}"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "org.list|user.orgs"
+   ],
+   "outputs": [],
+   "unlocks": [
+    "org.members",
+    "org.repos",
+    "org.teams"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "org.members",
+   "object": "user",
+   "purpose": "Thành viên org",
+   "paths": [
+    "{mount}/orgs/{org}/members",
+    "{mount}/orgs/{org}/members/{user}",
+    "{mount}/orgs/{org}/public_members",
+    "{mount}/orgs/{org}/public_members/{user}",
+    "{mount}/orgs/{org}/blocks",
+    "{mount}/orgs/{org}/blocks/{username}"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "org.detail"
+   ],
+   "outputs": [
+    "member_ids"
+   ],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "org.repos",
+   "object": "repo",
+   "action": "list-create",
+   "purpose": "Repo của org + tạo",
+   "paths": [
+    "{mount}/orgs/{org}/repos"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "org.detail"
+   ],
+   "outputs": [
+    "repo_ids"
+   ],
+   "unlocks": [
+    "repo.detail"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "org.teams",
+   "object": "team",
+   "action": "list-create",
+   "purpose": "Team của org + tạo",
+   "paths": [
+    "{mount}/orgs/{org}/teams",
+    "{mount}/orgs/{org}/teams/{id}",
+    "{mount}/orgs/{org}/projects",
+    "{mount}/orgs/{org}/projects/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "org.detail"
+   ],
+   "outputs": [
+    "team_ids"
+   ],
+   "unlocks": [
+    "team.members",
+    "team.repos"
+   ],
+   "body": {
+    "name": "string",
+    "permission": "enum:read|write|admin",
+    "units": "[enum:repo.code|repo.issues|repo.pulls|repo.wiki]"
+   },
+   "sample": {
+    "name": "bench-team",
+    "permission": "read",
+    "units": [
+     "repo.code"
+    ]
+   },
+   "auth": "org_owner",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "org.hooks",
+   "object": "hook",
+   "purpose": "Webhook cấp org",
+   "paths": [
+    "{mount}/orgs/{org}/hooks",
+    "{mount}/orgs/{org}/hooks/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "org.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "org.avatar",
+   "object": "org",
+   "purpose": "Avatar org",
+   "paths": [
+    "{mount}/orgs/{org}/avatar"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "org.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "org.labels",
+   "object": "label",
+   "purpose": "Label dùng chung của org",
+   "paths": [
+    "{mount}/orgs/{org}/labels",
+    "{mount}/orgs/{org}/labels/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "org.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "team.detail",
+   "object": "team",
+   "purpose": "Chi tiết team (CRUD)",
+   "paths": [
+    "{mount}/teams/{id}"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "org.teams"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "team.members",
+   "object": "user",
+   "purpose": "Thành viên team",
+   "paths": [
+    "{mount}/teams/{id}/members",
+    "{mount}/teams/{id}/members/{user}"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "org.teams"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "team.repos",
+   "object": "repo",
+   "purpose": "Repo team được phép",
+   "paths": [
+    "{mount}/teams/{id}/repos",
+    "{mount}/teams/{id}/repos/{owner}/{repo}"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "org.teams",
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "team.activity",
+   "object": "activity",
+   "purpose": "Feed hoạt động team",
+   "paths": [
+    "{mount}/teams/{id}/activities/feeds"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "org.teams"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.search",
+   "object": "repo",
+   "purpose": "Tìm repo",
+   "paths": [
+    "{mount}/repos/search",
+    "{mount}/search/repositories",
+    "{mount}/projects/search"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [],
+   "outputs": [
+    "repo_ids",
+    "repo_full_names"
+   ],
+   "unlocks": [
+    "repo.detail"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.listcreate",
+   "object": "repo",
+   "action": "list-create",
+   "purpose": "Liệt kê/ tạo repo",
+   "paths": [
+    "{mount}/repos",
+    "{mount}/repositories",
+    "{mount}/user/repos",
+    "{mount}/repos/migrate"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "auth"
+   ],
+   "outputs": [
+    "repo_ids"
+   ],
+   "unlocks": [
+    "repo.detail",
+    "branch.create",
+    "issue.create"
+   ],
+   "params": {
+    "limit": "int",
+    "page": "int",
+    "q": "string"
+   },
+   "body": {
+    "name": "string",
+    "auto_init": "bool",
+    "private": "bool",
+    "description": "string"
+   },
+   "sample": {
+    "name": "x",
+    "auto_init": true,
+    "private": false
+   },
+   "auth": "user",
+   "response": {
+    "ids": "repo_ids"
+   },
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.detail",
+   "object": "repo",
+   "purpose": "Chi tiết repo (CRUD)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}",
+    "{mount}/repositories/{id}",
+    "{mount}/projects/{owner}/{repo}",
+    "{mount}/repos/{owner}/{repo}/activities/feeds",
+    "{mount}/repos/{owner}/{repo}/new_pin_allowed",
+    "{mount}/repos/{owner}/{repo}/issue_config",
+    "{mount}/repos/{owner}/{repo}/issue_config/validate",
+    "{mount}/repos/{owner}/{repo}/issue_templates",
+    "{mount}/repos/{owner}/{repo}/diffpatch",
+    "{mount}/repos/{owner}/{repo}/merge-upstream",
+    "{mount}/repos/{owner}/{repo}/reviewers",
+    "{mount}/repos/{owner}/{repo}/assignees",
+    "{mount}/repos/{owner}/{repo}/assignees/{assignee}",
+    "{mount}/repos/{owner}/{repo}/times",
+    "{mount}/repos/{owner}/{repo}/times/{user}",
+    "{mount}/repos/{owner}/{repo}/topics/{topic}",
+    "{mount}/repos/{owner}/{repo}/notifications",
+    "{mount}/repos/{owner}/{repo}/licenses",
+    "{mount}/repos/{owner}/{repo}/transfer/accept",
+    "{mount}/repos/{owner}/{repo}/transfer/reject",
+    "{mount}/repos/{owner}/{repo}/archive/{archive}",
+    "{mount}/repos/{owner}/{repo}/contents",
+    "{mount}/repos/{owner}/{repo}/contents/{filepath}",
+    "{mount}/repos/{owner}/{repo}/contents-ext/{filepath}",
+    "{mount}/repos/{owner}/{repo}/file-contents"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.search|org.repos|me.repos"
+   ],
+   "outputs": [
+    "repo_default_branch"
+   ],
+   "unlocks": [
+    "branch.*",
+    "issue.*",
+    "pull.*",
+    "release.*",
+    "commit.*"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.fork",
+   "object": "repo",
+   "purpose": "Fork repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/forks",
+    "{mount}/repos/{owner}/{repo}/fork"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.generate",
+   "object": "repo",
+   "purpose": "Sinh repo từ template",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/generate"
+   ],
+   "methods": [
+    "POST"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.transfer",
+   "object": "repo",
+   "purpose": "Chuyển quyền sở hữu repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/transfer"
+   ],
+   "methods": [
+    "POST"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.mirrorsync",
+   "object": "repo",
+   "purpose": "Đồng bộ mirror",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/mirror-sync",
+    "{mount}/repos/{owner}/{repo}/push_mirrors",
+    "{mount}/repos/{owner}/{repo}/push_mirrors-sync",
+    "{mount}/repos/{owner}/{repo}/push_mirrors/{name}"
+   ],
+   "methods": [
+    "POST"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.topics",
+   "object": "topic",
+   "purpose": "Chủ đề repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/topics",
+    "{mount}/topics/search",
+    "{mount}/repos/{owner}/{repo}/topics/{topic}"
+   ],
+   "methods": [
+    "GET",
+    "PUT"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "body": {
+    "topics": "[string]"
+   },
+   "sample": {
+    "topics": [
+     "bench"
+    ]
+   },
+   "auth": "write",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.avatar",
+   "object": "repo",
+   "purpose": "Avatar repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/avatar"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.languages",
+   "object": "repo",
+   "purpose": "Ngôn ngữ lập trình trong repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/languages"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.raw",
+   "object": "file",
+   "purpose": "Đọc file thô",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/raw/{filepath}",
+    "{mount}/repos/{owner}/{repo}/media/{filepath}",
+    "{mount}/repos/{owner}/{repo}/file/{filepath}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [
+    "file_contents"
+   ],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.archive",
+   "object": "repo",
+   "purpose": "Tải archive zip/tar",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/archive",
+    "{mount}/repos/{owner}/{repo}/archive/{ref}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.editorconfig",
+   "object": "file",
+   "purpose": "Đọc .editorconfig",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/editorconfig/{filepath}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.subscription",
+   "object": "repo",
+   "purpose": "Theo dõi repo (watch)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/subscription",
+    "{mount}/repos/{owner}/{repo}/subscribers"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.stargazers",
+   "object": "user",
+   "purpose": "Ai đã star repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/stargazers"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.statuses",
+   "object": "status",
+   "action": "list-create",
+   "purpose": "Commit status (CI báo về)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/statuses",
+    "{mount}/repos/{owner}/{repo}/statuses/{sha}",
+    "{mount}/repos/{owner}/{repo}/commits/{ref}/statuses",
+    "{mount}/repos/{owner}/{repo}/commits/{ref}/status"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "commit.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "body": {
+    "state": "enum:error|failure|pending|success",
+    "target_url": "string",
+    "context": "string"
+   },
+   "sample": {
+    "state": "success"
+   },
+   "auth": "write",
+   "id_sources": {
+    "{sha}": "commit.list.response.shas"
+   },
+   "note": "sha phải là commit THẬT",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.keys",
+   "object": "deploykey",
+   "purpose": "Deploy keys",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/keys",
+    "{mount}/repos/{owner}/{repo}/keys/{id}",
+    "{mount}/repos/{owner}/{repo}/keys/tokens"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.teams",
+   "object": "team",
+   "purpose": "Team truy cập repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/teams",
+    "{mount}/repos/{owner}/{repo}/teams/{id}",
+    "{mount}/repos/{owner}/{repo}/teams/{team}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail",
+    "org.teams"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.collaborators",
+   "object": "user",
+   "purpose": "Collaborator + quyền",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/collaborators",
+    "{mount}/repos/{owner}/{repo}/collaborators/{user}",
+    "{mount}/repos/{owner}/{repo}/collaborators/{user}/permission",
+    "{mount}/repos/{owner}/{repo}/collaborators/list"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail",
+    "user.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.hooks",
+   "object": "hook",
+   "purpose": "Webhook repo (CRUD)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/hooks",
+    "{mount}/repos/{owner}/{repo}/hooks/{id}",
+    "{mount}/repos/{owner}/{repo}/webhooks",
+    "{mount}/repos/{owner}/{repo}/hooks/git",
+    "{mount}/repos/{owner}/{repo}/hooks/git/{id}",
+    "{mount}/repos/{owner}/{repo}/hooks/{id}/tests"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [
+    "hook_ids"
+   ],
+   "unlocks": [],
+   "body": {
+    "url": "string http",
+    "content_type": "enum:json|form",
+    "type": "enum:gitea|slack|discord|dingtalk|telegram|msteams|feishu",
+    "events": "[enum:push|create|delete|issues|pull_request]",
+    "active": "bool",
+    "branch_filter": "glob"
+   },
+   "sample": {
+    "url": "http://x/",
+    "content_type": "json",
+    "type": "gitea",
+    "active": false,
+    "events": [
+     "push"
+    ],
+    "branch_filter": "*"
+   },
+   "auth": "write",
+   "note": "Thiếu content_type/type thường 422",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.signingkey",
+   "object": "repo",
+   "purpose": "Khóa ký repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/signing-key",
+    "{mount}/repos/{owner}/{repo}/signing-key.gpg",
+    "{mount}/repos/{owner}/{repo}/signing-key.pub"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.actions.tasks",
+   "object": "task",
+   "purpose": "CI task của repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/actions/tasks"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "repo.actions.runs",
+   "object": "run",
+   "purpose": "CI runs/ jobs/ artifacts",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/actions/runs",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{id}",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{id}/jobs",
+    "{mount}/repos/{owner}/{repo}/actions/jobs/{id}",
+    "{mount}/repos/{owner}/{repo}/actions/artifacts",
+    "{mount}/repos/{owner}/{repo}/actions/permissions",
+    "{mount}/repos/{owner}/{repo}/actions/jobs",
+    "{mount}/repos/{owner}/{repo}/actions/jobs/{job_id}",
+    "{mount}/repos/{owner}/{repo}/actions/jobs/{job_id}/logs",
+    "{mount}/repos/{owner}/{repo}/actions/runners",
+    "{mount}/repos/{owner}/{repo}/actions/runners/registration-token",
+    "{mount}/repos/{owner}/{repo}/actions/runners/{runner_id}",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/approve",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/artifacts",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/attempts/{attempt}",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/attempts/{attempt}/jobs",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/cancel",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/force-cancel",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/jobs",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/jobs/{job_id}/rerun",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/logs",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/rerun",
+    "{mount}/repos/{owner}/{repo}/actions/runs/{run}/rerun-failed-jobs",
+    "{mount}/repos/{owner}/{repo}/actions/secrets",
+    "{mount}/repos/{owner}/{repo}/actions/secrets/{secretname}",
+    "{mount}/repos/{owner}/{repo}/actions/variables",
+    "{mount}/repos/{owner}/{repo}/actions/variables/{variablename}",
+    "{mount}/repos/{owner}/{repo}/actions/workflows",
+    "{mount}/repos/{owner}/{repo}/actions/workflows/{workflow_id}",
+    "{mount}/repos/{owner}/{repo}/actions/workflows/{workflow_id}/disable",
+    "{mount}/repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches",
+    "{mount}/repos/{owner}/{repo}/actions/workflows/{workflow_id}/enable",
+    "{mount}/repos/{owner}/{repo}/actions/workflows/{workflow_id}/runs",
+    "{mount}/repos/{owner}/{repo}/actions/artifacts/{artifact_id}",
+    "{mount}/repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "branch.listcreate",
+   "object": "branch",
+   "action": "list-create",
+   "purpose": "Nhánh + tạo nhánh mới",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/branches"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [
+    "branch_names"
+   ],
+   "unlocks": [
+    "pull.create"
+   ],
+   "params": {
+    "page": "int"
+   },
+   "body": {
+    "new_branch_name": "string (vd bench-pr)",
+    "old_branch_name": "string (mặc định: default branch)"
+   },
+   "sample": {
+    "new_branch_name": "bench-pr"
+   },
+   "auth": "write",
+   "response": {
+    "names": "branch_names"
+   },
+   "id_sources": {
+    "{branch}": "branch.listcreate.response"
+   },
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "branch.detail",
+   "object": "branch",
+   "purpose": "Chi tiết nhánh",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/branches/{branch}"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "branch.listcreate"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "branch.protection",
+   "object": "branch",
+   "purpose": "Bảo vệ nhánh (2 biến thể API cũ/mới)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/branches/{branch}/protection",
+    "{mount}/repos/{owner}/{repo}/branch_protections",
+    "{mount}/repos/{owner}/{repo}/branch-protections",
+    "{mount}/repos/{owner}/{repo}/branch-protections/{branch}",
+    "{mount}/repos/{owner}/{repo}/branch_protections/{name}",
+    "{mount}/repos/{owner}/{repo}/branch_protections/priority"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "branch.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "tag.listcreate",
+   "object": "tag",
+   "purpose": "Tag + tạo tag",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/tags",
+    "{mount}/repos/{owner}/{repo}/tags/{tag}",
+    "{mount}/repos/{owner}/{repo}/tag_protections",
+    "{mount}/repos/{owner}/{repo}/tag_protections/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [
+    "tag_names"
+   ],
+   "unlocks": [
+    "release.create"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "release.listcreate",
+   "object": "release",
+   "action": "list-create",
+   "purpose": "Release + tạo release",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/releases",
+    "{mount}/repos/{owner}/{repo}/releases/latest",
+    "{mount}/repos/{owner}/{repo}/releases/tags/{tag}"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "tag.listcreate"
+   ],
+   "outputs": [
+    "release_ids"
+   ],
+   "unlocks": [
+    "release.assets"
+   ],
+   "body": {
+    "tag_name": "string (v0.1.0)",
+    "name": "string",
+    "target": "string (branch/sha)",
+    "draft": "bool"
+   },
+   "sample": {
+    "tag_name": "v0.1.0",
+    "name": "bench",
+    "target": "main"
+   },
+   "auth": "write",
+   "response": {
+    "ids": "release_ids"
+   },
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "release.detail",
+   "object": "release",
+   "purpose": "Chi tiết release (CRUD)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/releases/{id}"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "release.listcreate"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "release.assets",
+   "object": "asset",
+   "purpose": "File đính kèm release",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/releases/{id}/assets",
+    "{mount}/repos/{owner}/{repo}/releases/{id}/assets/{id2}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "release.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "commit.list",
+   "object": "commit",
+   "purpose": "Lịch sử commit",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/commits",
+    "{mount}/repos/{owner}/{repo}/commits/{ref}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [
+    "shas"
+   ],
+   "unlocks": [
+    "commit.status",
+    "gitobject.*"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "commit.compare",
+   "object": "commit",
+   "purpose": "So sánh 2 ref",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/compare/{basehead}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "commit.list"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "gitobject.commits",
+   "object": "commit",
+   "purpose": "Commit data cấp git",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/git/commits/{sha}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "commit.list"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "gitobject.blobs",
+   "object": "blob",
+   "purpose": "Nội dung blob theo sha",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/git/blobs/{sha}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "commit.list"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "gitobject.trees",
+   "object": "tree",
+   "purpose": "Cây thư mục theo sha",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/git/trees/{sha}",
+    "{mount}/repos/{owner}/{repo}/git/trees/{ref}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "commit.list"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "gitobject.refs",
+   "object": "ref",
+   "purpose": "Refs (branch/tag refs)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/git/refs",
+    "{mount}/repos/{owner}/{repo}/git/refs/{ref}",
+    "{mount}/repos/{owner}/{repo}/git/refs/heads/{branch}",
+    "{mount}/repos/{owner}/{repo}/git/refs/tags"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "branch.listcreate",
+    "tag.listcreate"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "body": {
+    "ref": "string (refs/heads/x)",
+    "sha": "string"
+   },
+   "sample": {
+    "ref": "refs/heads/bench2"
+   },
+   "auth": "write",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "gitobject.tags",
+   "object": "tag",
+   "purpose": "Annotated tag objects",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/git/tags/{sha}",
+    "{mount}/repos/{owner}/{repo}/git/tags"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "commit.list"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "gitobject.notes",
+   "object": "note",
+   "purpose": "Git notes",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/git/notes/{sha}"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "commit.list"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.listcreate",
+   "object": "issue",
+   "action": "list-create",
+   "purpose": "Issue + tạo issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues",
+    "{mount}/repos/{owner}/{repo}/issues/search",
+    "{mount}/repos/issues/search",
+    "{mount}/repos/{owner}/{repo}/issues/pinned",
+    "{mount}/repos/{owner}/{repo}/issue_config/validate"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [
+    "issue_numbers"
+   ],
+   "unlocks": [
+    "issue.detail",
+    "comment.create"
+   ],
+   "params": {
+    "state": "enum:open|closed|all",
+    "labels": "csv",
+    "q": "string"
+   },
+   "body": {
+    "title": "string (bắt buộc)",
+    "body": "string",
+    "labels": "[int]",
+    "assignees": "[string]"
+   },
+   "sample": {
+    "title": "bench"
+   },
+   "auth": "write",
+   "response": {
+    "numbers": "issue_numbers"
+   },
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.detail",
+   "object": "issue",
+   "purpose": "Chi tiết issue (sửa/đóng)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/assignees",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/assignees/{assignee}",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/blocks",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/dependencies",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/pin",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/pin/{position}",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/stopwatch/delete",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/stopwatch/start",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/stopwatch/stop",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/subscriptions/check",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/times",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/times/{id}"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.listcreate"
+   ],
+   "outputs": [],
+   "unlocks": [
+    "issue.sub",
+    "issue.labels"
+   ],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.comments",
+   "object": "comment",
+   "action": "list-create",
+   "purpose": "Bình luận issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/comments",
+    "{mount}/repos/{owner}/{repo}/issues/comments",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/comments/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "issue.detail"
+   ],
+   "outputs": [
+    "comment_ids"
+   ],
+   "unlocks": [
+    "comment.detail"
+   ],
+   "body": {
+    "body": "string"
+   },
+   "sample": {
+    "body": "bench"
+   },
+   "auth": "write",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "comment.detail",
+   "object": "comment",
+   "purpose": "Sửa/ xóa bình luận",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/comments/{id}",
+    "{mount}/repos/{owner}/{repo}/issues/comments/{id}/assets",
+    "{mount}/repos/{owner}/{repo}/issues/comments/{id}/assets/{attachment_id}"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.comments"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.timeline",
+   "object": "event",
+   "purpose": "Dòng thời gian issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/timeline"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "issue.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.assets",
+   "object": "asset",
+   "purpose": "File đính kèm issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/assets",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/assets/{id}",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/assets/{attachment_id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.reactions",
+   "object": "reaction",
+   "purpose": "Reaction issue (emoji)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/reactions",
+    "{mount}/repos/{owner}/{repo}/issues/comments/{id}/reactions"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.subs",
+   "object": "user",
+   "purpose": "Theo dõi issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/subscriptions",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/subscriptions/{user}"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.labels",
+   "object": "label",
+   "purpose": "Gán label vào issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/labels",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/labels/{id}"
+   ],
+   "methods": [
+    "GET",
+    "PUT",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.detail",
+    "label.list"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.pins",
+   "object": "issue",
+   "purpose": "Ghim issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/pins",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/pin",
+    "{mount}/repos/{owner}/{repo}/issues/{index}/pin/{position}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.deadline",
+   "object": "issue",
+   "purpose": "Hạn chót issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/deadline"
+   ],
+   "methods": [
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "issue.lock",
+   "object": "issue",
+   "purpose": "Khóa issue",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/issues/{index}/lock"
+   ],
+   "methods": [
+    "PUT",
+    "DELETE"
+   ],
+   "inputs": [
+    "issue.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "label.listcreate",
+   "object": "label",
+   "action": "list-create",
+   "purpose": "Label repo (CRUD)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/labels",
+    "{mount}/repos/{owner}/{repo}/labels/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [
+    "label_ids"
+   ],
+   "unlocks": [
+    "issue.labels"
+   ],
+   "body": {
+    "name": "string",
+    "color": "hex không # (vd ffffff)",
+    "description": "string"
+   },
+   "sample": {
+    "name": "bench",
+    "color": "ffffff"
+   },
+   "auth": "write",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "milestone.listcreate",
+   "object": "milestone",
+   "action": "list-create",
+   "purpose": "Milestone (CRUD)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/milestones",
+    "{mount}/repos/{owner}/{repo}/milestones/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "body": {
+    "title": "string",
+    "description": "string",
+    "due_on": "iso-date"
+   },
+   "sample": {
+    "title": "bench"
+   },
+   "auth": "write",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "pull.listcreate",
+   "object": "pull",
+   "action": "list-create",
+   "purpose": "Pull request + tạo PR (cần nhánh nguồn ≠ nhánh đích)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/pulls",
+    "{mount}/repos/{owner}/{repo}/pulls/pinned"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "branch.listcreate",
+    "commit.list"
+   ],
+   "outputs": [
+    "pull_numbers"
+   ],
+   "unlocks": [
+    "pull.detail",
+    "pull.merge",
+    "review.list"
+   ],
+   "params": {
+    "state": "enum:open|closed|all",
+    "page": "int"
+   },
+   "body": {
+    "base": "string (branch đích: main)",
+    "head": "string (branch nguồn: bench-pr)",
+    "title": "string"
+   },
+   "sample": {
+    "base": "main",
+    "head": "bench-pr",
+    "title": "bench PR"
+   },
+   "auth": "write",
+   "response": {
+    "numbers": "pull_numbers"
+   },
+   "id_sources": {
+    "{index}": "pull.listcreate.response"
+   },
+   "note": "PR cần branch nguồn khác đích + commit khác",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "pull.detail",
+   "object": "pull",
+   "purpose": "Chi tiết PR",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/pulls/{index}",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/update",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/requested_reviewers"
+   ],
+   "methods": [
+    "GET",
+    "PATCH"
+   ],
+   "inputs": [
+    "pull.listcreate"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "pull.merge",
+   "object": "pull",
+   "purpose": "Merge PR",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/merge",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/update-branch"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "pull.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "pull.files",
+   "object": "file",
+   "purpose": "Diff của PR",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/files",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/commits"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "pull.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "review.listcreate",
+   "object": "review",
+   "purpose": "Code review",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/reviews",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/reviews/{id}",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/reviews/{id}/comments",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/reviews/{id}/dismissals",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/reviews/{id}/undismissals"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "pull.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "pull.comments",
+   "object": "comment",
+   "purpose": "Bình luận theo dòng code",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/comments",
+    "{mount}/repos/{owner}/{repo}/pulls/comments",
+    "{mount}/repos/{owner}/{repo}/pulls/comments/{id}",
+    "{mount}/repos/{owner}/{repo}/pulls/comments/{id}/resolve",
+    "{mount}/repos/{owner}/{repo}/pulls/comments/{id}/unresolve",
+    "{mount}/repos/{owner}/{repo}/pulls/{index}/comments/{id}/replies"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "pull.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.users",
+   "object": "user",
+   "action": "list-create",
+   "purpose": "Quản trị user",
+   "paths": [
+    "{mount}/admin/users"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [
+    "user_ids"
+   ],
+   "unlocks": [
+    "admin.user"
+   ],
+   "body": {
+    "username": "string",
+    "email": "string",
+    "password": "string"
+   },
+   "sample": {
+    "username": "x",
+    "email": "x@x",
+    "password": "Xx123456"
+   },
+   "auth": "admin",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.user",
+   "object": "user",
+   "purpose": "Sửa/ xóa/ tạo user cụ thể",
+   "paths": [
+    "{mount}/admin/users/{user}",
+    "{mount}/admin/users/{user}/badges",
+    "{mount}/admin/users/{user}/rename"
+   ],
+   "methods": [
+    "GET",
+    "PATCH",
+    "DELETE",
+    "POST"
+   ],
+   "inputs": [
+    "admin.users"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.userres",
+   "object": "user",
+   "purpose": "Tài nguyên con của user (keys/orgs/repos/tokens/emails)",
+   "paths": [
+    "{mount}/admin/users/{user}/keys",
+    "{mount}/admin/users/{user}/orgs",
+    "{mount}/admin/users/{user}/repos",
+    "{mount}/admin/users/{user}/tokens",
+    "{mount}/admin/users/{user}/emails",
+    "{mount}/admin/emails",
+    "{mount}/admin/emails/{email}",
+    "{mount}/admin/users/{user}/keys/{id}",
+    "{mount}/admin/emails/search"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "admin.users"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.orgs",
+   "object": "org",
+   "purpose": "Quản trị org",
+   "paths": [
+    "{mount}/admin/orgs",
+    "{mount}/admin/repos",
+    "{mount}/admin/repos/{owner}"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.cron",
+   "object": "cron",
+   "purpose": "Cron job vận hành",
+   "paths": [
+    "{mount}/admin/cron",
+    "{mount}/admin/cron/{task}"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "id_sources": {
+    "{task}": "admin.cron.response.tasks"
+   },
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.queue",
+   "object": "queue",
+   "purpose": "Hàng đợi xử lý",
+   "paths": [
+    "{mount}/admin/queue",
+    "{mount}/admin/queue/{qid}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PUT"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.hooks",
+   "object": "hook",
+   "purpose": "Webhook hệ thống",
+   "paths": [
+    "{mount}/admin/hooks",
+    "{mount}/admin/hooks/{id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.unadopted",
+   "object": "repo",
+   "purpose": "Repo mồ côi trên đĩa",
+   "paths": [
+    "{mount}/admin/unadopted",
+    "{mount}/admin/unadopted/{owner}/{repo}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "DELETE"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.unread",
+   "object": "message",
+   "purpose": "Thông điệp hệ thống chưa đọc",
+   "paths": [
+    "{mount}/admin/unread"
+   ],
+   "methods": [
+    "GET"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "admin.runners",
+   "object": "runner",
+   "purpose": "CI runner + token đăng ký",
+   "paths": [
+    "{mount}/admin/runners",
+    "{mount}/admin/actions/runners",
+    "{mount}/admin/actions/registration-tokens",
+    "{mount}/admin/actions/variables",
+    "{mount}/admin/actions/jobs",
+    "{mount}/admin/actions/runners/registration-token",
+    "{mount}/admin/actions/runners/{runner_id}",
+    "{mount}/admin/actions/runs",
+    "{mount}/admin/packages"
+   ],
+   "methods": [
+    "GET",
+    "POST"
+   ],
+   "inputs": [
+    "admin"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "package.list",
+   "object": "package",
+   "purpose": "Package registry theo owner",
+   "paths": [
+    "{mount}/packages/{owner}",
+    "{mount}/packages/{owner}/{type}",
+    "{mount}/packages/{owner}/{type}/{name}",
+    "{mount}/user/packages",
+    "{mount}/packages/{owner}/{type}/{name}/-/latest",
+    "{mount}/packages/{owner}/{type}/{name}/-/link/{repo}",
+    "{mount}/packages/{owner}/{type}/{name}/-/unlink",
+    "{mount}/packages/{owner}/{type}/{name}/{version}",
+    "{mount}/packages/{owner}/{type}/{name}/{version}/files"
+   ],
+   "methods": [
+    "GET",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail|org.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "id_sources": {
+    "{name}": "tên package đã upload",
+    "{version}": "1.0.0"
+   },
+   "note": "Cần upload trước: PUT /api/packages/{owner}/generic/{name}/{version}/{file}",
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "wiki.pages",
+   "object": "page",
+   "purpose": "Wiki repo",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/wiki/pages",
+    "{mount}/repos/{owner}/{repo}/wiki/page/{page}",
+    "{mount}/repos/{owner}/{repo}/wiki/revisions/{rev}",
+    "{mount}/repos/{owner}/{repo}/wiki/new",
+    "{mount}/repos/{owner}/{repo}/wiki/raw/{page}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PUT"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  },
+  {
+   "id": "project.crud",
+   "object": "project",
+   "purpose": "Bảng kanban (repo/org/user)",
+   "paths": [
+    "{mount}/repos/{owner}/{repo}/projects",
+    "{mount}/repos/{owner}/{repo}/projects/{id}",
+    "{mount}/repos/{owner}/{repo}/projects/{id}/columns",
+    "{mount}/repos/{owner}/{repo}/projects/{id}/columns/move",
+    "{mount}/repos/{owner}/{repo}/projects/{id}/columns/{column_id}",
+    "{mount}/repos/{owner}/{repo}/projects/{id}/columns/{column_id}/default",
+    "{mount}/repos/{owner}/{repo}/projects/{id}/columns/{column_id}/issues",
+    "{mount}/repos/{owner}/{repo}/projects/{id}/columns/{column_id}/issues/{issue_id}",
+    "{mount}/repos/{owner}/{repo}/projects/{id}/issues/{issue_id}/move",
+    "{mount}/orgs/{org}/projects/{id}/columns",
+    "{mount}/orgs/{org}/projects/{id}",
+    "{mount}/user/projects/{id}",
+    "{mount}/user/projects/{id}/columns",
+    "{mount}/user/projects/{id}/columns/{column_id}"
+   ],
+   "methods": [
+    "GET",
+    "POST",
+    "PATCH",
+    "DELETE"
+   ],
+   "inputs": [
+    "repo.detail"
+   ],
+   "outputs": [],
+   "unlocks": [],
+   "verify_by": "allow_header"
+  }
+ ],
+ "relations": {
+  "repo": [
+   "branches",
+   "issues",
+   "pulls",
+   "releases",
+   "tags",
+   "commits",
+   "labels",
+   "milestones",
+   "hooks",
+   "keys",
+   "collaborators",
+   "teams",
+   "projects",
+   "actions",
+   "topics",
+   "wiki",
+   "contents",
+   "statuses"
+  ],
+  "org": [
+   "teams",
+   "members",
+   "repos",
+   "hooks",
+   "labels",
+   "projects",
+   "actions"
+  ],
+  "team": [
+   "members",
+   "repos"
+  ],
+  "user": [
+   "repos",
+   "orgs",
+   "gpg_keys",
+   "ssh_keys",
+   "tokens",
+   "emails",
+   "blocks",
+   "starred",
+   "following",
+   "actions"
+  ],
+  "issue": [
+   "comments",
+   "labels",
+   "assets",
+   "reactions",
+   "timeline",
+   "subscriptions",
+   "times"
+  ],
+  "pull": [
+   "reviews",
+   "comments",
+   "files",
+   "commits",
+   "merge"
+  ],
+  "release": [
+   "assets"
+  ],
+  "commit": [
+   "statuses",
+   "pull"
+  ]
+ },
+ "quirks": {
+  "pr_needs_two_branches": "PR cần branch nguồn ≠ đích + commit khác — seed branch + commit file trước khi POST pulls",
+  "hook_422": "POST hooks thiếu content_type/type → 422; sample đã fix",
+  "actions_need_runner": "Cả họ actions/runs/jobs/workflows 404 cho tới khi CI runner thật đăng ký + chạy — state-gating tuyệt đối",
+  "package_upload": "Package phải upload trước (PUT /api/packages/{owner}/generic/{name}/{version}/{file}) mới thấy GET",
+  "allow_header_works": "Target có Allow trên 405/OPTIONS → method_oracle liệt kê method an toàn (không gọi phá huỷ)"
+ }
+}

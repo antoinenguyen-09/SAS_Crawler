@@ -130,6 +130,22 @@ python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url
 Sinh ứng viên đã-xếp-hạng (version/namespace/ops/sibling + wordlist global), probe GET
 có ngân sách. Hit (non-404) nạp vào endpoints (channel pattern_llm) → nạp lại → tái điều
 kiện. Tự ghi `guess_candidates.json` (hits/misses) → `learn` nhớ.
+
+### 5b. DOMAIN KNOWLEDGE GRAPH — tri thức theo LỚP target (Knowledge Center)
+Mạnh nhất cho app thuộc một lớp đã biết (cicd: Gitea/GitLab/Forgejo; ecommerce: shop).
+Graph `apidiscovery/knowledge/domains/<domain>.json` mô tả CHỨC NĂNG lớp đó (object +
+alias path + method + relations + quirks) — KHÔNG phải spec của target (vẫn black-box).
+Thể hiện graph → ứng viên → đưa qua ĐÚNG cổng `guess --candidates-file` (C1):
+```bash
+# chọn domain theo match_hints vs surface (cicd nếu thấy repo/pull/issue; ecommerce nếu cart/checkout)
+python .claude/skills/apidiscovery/domain_candidates.py --run-dir "$RUN_DIR" \
+  --domain cicd --mount /api/v1 --var owner=<org> --var repo=<repo> --var user=<user> [--id-values 4]
+python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url <URL> \
+  --role admin --budget 2500 --candidates-file "$RUN_DIR/domain_candidates.txt"
+```
+Đã kiểm chứng trên Gitea: graph cicd → 1194 ứng viên → **+278 endpoint thật** (53→343).
+`--var` điền giá trị thật (owner/repo/user); DELETE trong ứng viên vẫn an toàn (guess guard,
+method_oracle bắt method qua Allow). Lặp 5b sau khi seed (state dày hơn → `--id-values 4`).
 - **(opt-in) `--active`** cho endpoint POST-only (action động, cron/webhooks/internal ẩn):
   POST-probe dùng dấu hiệu 405=fake/non-405=real (không false-positive). **MUTATING** →
   CHỈ trên sandbox/target được phép. Demo: black-box discovery 79%→88%.
