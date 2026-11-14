@@ -475,18 +475,18 @@ def main(argv=None):
     p.add_argument("--base-url", required=True)
     p.add_argument("--role", default="admin")
     p.add_argument("--budget", type=int, default=240)
-    p.add_argument("--active", action="store_true",
+    p.add_argument("--active", action=argparse.BooleanOptionalAction, default=True,
                    help="ACTIVE method-probe: POST ứng viên để discover endpoint POST-only "
-                        "(action động, cron/webhooks/internal ẩn). MUTATING — chỉ dùng trên "
-                        "sandbox/target ĐƯỢC PHÉP (có thể chạy job, đổi state).")
+                        "(action động, cron/webhooks/internal ẩn). MẶC ĐỊNH BẬT (target của "
+                        "dự án này đều ĐƯỢC PHÉP thêm/sửa/xoá → crawl tối đa). Dùng --no-active "
+                        "cho target CHỈ-ĐỌC. MUTATING: có thể submit/approve/chạy job.")
     p.add_argument("--candidates-file", action="append", default=[], metavar="PATH",
                    help="File ứng viên do AI ĐỀ XUẤT (dòng 'GET /path' hoặc 'POST /path'); "
-                        "Python ra verdict (AI không tự probe). Dùng đường dẫn TUYỆT ĐỐI. "
-                        "POST cần --active.")
+                        "Python ra verdict (AI không tự probe). Dùng đường dẫn TUYỆT ĐỐI.")
     a = p.parse_args(argv)
     if a.active:
-        print("[CẢNH BÁO] --active: sẽ POST để dò endpoint POST-only -> CÓ THỂ gây side-effect "
-              "(submit/approve/cron). Chỉ chạy trên sandbox hoặc target được phép.")
+        print("[CẢNH BÁO] --active (mặc định BẬT): POST dò endpoint POST-only -> CÓ THỂ side-effect "
+              "(submit/approve/cron). Chỉ hợp lệ trên target ĐƯỢC PHÉP; --no-active để tắt.")
     s = run_guess(a.run_dir, a.base_url, a.role, a.budget, active=a.active,
                   candidates_files=a.candidates_file)
     print("guess: thử %d ứng viên -> %d hit (tồn tại), %d miss (404), +%d endpoint mới "

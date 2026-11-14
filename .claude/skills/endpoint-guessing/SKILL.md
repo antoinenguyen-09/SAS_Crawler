@@ -40,9 +40,12 @@ python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url
 Dùng đường dẫn TUYỆT ĐỐI (relative fail im lặng là bug). POST trong file cần `--active`.
 Hit gắn `source_note=guess[file:<name>]` để quy nguồn.
 
-## ACTIVE method-probe — discover endpoint POST-only (MUTATING, opt-in)
+## ACTIVE method-probe — discover endpoint POST-only (MẶC ĐỊNH BẬT)
+`--active` nay **mặc định BẬT** (target của dự án này đều được phép thêm/sửa/xoá → crawl
+tối đa API). Target CHỈ-ĐỌC: thêm `--no-active`.
 ```bash
-python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url <URL> --role admin --active
+python .claude/skills/endpoint-guessing/guess.py --run-dir "$RUN_DIR" --base-url <URL> --role admin
+# chỉ-đọc:  ... --no-active
 ```
 GET không lộ endpoint POST-only (app trả 404 cho GET-on-POST). Dấu hiệu AN TOÀN duy nhất:
 **POST tới path fake → 405; POST tới path THẬT → 200/401/409/422 (≠405)** → phân biệt
