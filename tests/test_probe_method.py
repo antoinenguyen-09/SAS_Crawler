@@ -71,13 +71,24 @@ def test_mutating_not_tested_by_default(tmp_path, monkeypatch):
     assert post_rows[0].status_code is None              # KHÔNG gửi request thật
 
 
-def test_delete_never_sent(tmp_path, monkeypatch):
+def test_delete_not_tested_by_default(tmp_path, monkeypatch):
     rd = str(tmp_path / "run")
     store = RunStore(rd)
     store.save_endpoints([Endpoint(method=Method.DELETE, url="http://h/api/items/{id}")])
     store.save_session("admin", {"token": "t"})
     _patch_httpx(monkeypatch)
-    probe.run_probe(rd, "http://h", ["admin"], 0, allow_mutations=True)   # kể cả khi cho mutations
-
+    probe.run_probe(rd, "http://h", ["admin"], 0)                   # không allow_mutations
     del_rows = _rows_for(store, "DELETE")
-    assert del_rows and del_rows[0].outcome == Outcome.NOT_TESTED         # DELETE không bao giờ gọi thật
+    assert del_rows and del_rows[0].outcome == Outcome.NOT_TESTED   # mặc định KHÔNG gửi
+
+
+def test_delete_sent_with_allow_mutations(tmp_path, monkeypatch):
+    rd = str(tmp_path / "run")
+    store = RunStore(rd)
+    store.save_endpoints([Endpoint(method=Method.DELETE, url="http://h/api/items/1")])
+    store.save_session("admin", {"token": "t"})
+    _patch_httpx(monkeypatch)
+    probe.run_probe(rd, "http://h", ["admin"], 0, allow_mutations=True)   # gộp DELETE vào mutations
+    del_rows = _rows_for(store, "DELETE")
+    # handler trả 200 cho non-GET/POST -> DELETE ĐÃ gửi thật (outcome theo status, không NOT_TESTED).
+    assert del_rows and del_rows[0].outcome != Outcome.NOT_TESTED

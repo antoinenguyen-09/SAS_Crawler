@@ -47,19 +47,20 @@ def _seed(tmp_path):
     return rd
 
 
-def test_delete_not_sent_by_default(tmp_path, monkeypatch):
+def test_delete_sent_by_default(tmp_path, monkeypatch):
+    # Mặc định BẬT delete (target dự án được phép xoá); gộp vào switch mutating.
     sent = _make(monkeypatch)
     rd = _seed(tmp_path)
-    s = synth.run_synth(rd, "http://h", "admin")
-    assert not any(m == "DELETE" for m, _ in sent)      # KHÔNG DELETE nào ra mạng
+    synth.run_synth(rd, "http://h", "admin")
+    assert any(m == "DELETE" for m, _ in sent)
+
+
+def test_no_allow_delete_skips_delete(tmp_path, monkeypatch):
+    sent = _make(monkeypatch)
+    rd = _seed(tmp_path)
+    s = synth.run_synth(rd, "http://h", "admin", allow_delete=False)
+    assert not any(m == "DELETE" for m, _ in sent)      # tắt -> không DELETE
     assert s["skipped_delete"] >= 1
-
-
-def test_allow_delete_sends_delete(tmp_path, monkeypatch):
-    sent = _make(monkeypatch)
-    rd = _seed(tmp_path)
-    synth.run_synth(rd, "http://h", "admin", allow_delete=True)
-    assert any(m == "DELETE" for m, _ in sent)          # giờ mới gửi
 
 
 def test_dry_run_sends_no_mutation(tmp_path, monkeypatch):

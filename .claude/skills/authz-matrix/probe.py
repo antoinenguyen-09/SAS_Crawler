@@ -84,10 +84,9 @@ def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None,
               allow_mutations=False) -> int:
     """Probe mỗi endpoint × role bằng ĐÚNG method của nó (FIX-01).
 
-    Mặc định CHỈ gọi thật method an toàn (GET/HEAD/OPTIONS); POST/PUT/PATCH ghi
-    `not_tested` (không bắn request) trừ khi --allow-mutations. DELETE KHÔNG bao giờ
-    gọi thật ở đây (authz của DELETE suy từ method_oracle qua Allow header) -> tránh
-    xoá dữ liệu. Trước đây gửi GET cho MỌI method -> ma trận authz SAI (BOLA/BFLA giả).
+    Mặc định CHỈ gọi thật method an toàn (GET/HEAD/OPTIONS); POST/PUT/PATCH/DELETE ghi
+    `not_tested` (không bắn request) trừ khi --allow-mutations — khi bật thì gồm CẢ DELETE
+    (target dự án được phép xoá). Trước đây gửi GET cho MỌI method -> ma trận authz SAI.
     """
     import httpx
 
@@ -115,8 +114,9 @@ def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None,
             key = (host, method, template.path_template)
             call_url = _resolve_url(base_url, template.path_template, pool)
             # Quyết định có gọi thật không + body (chỉ body ĐÃ XÁC NHẬN, không tự synth).
+            # --allow-mutations gồm CẢ DELETE (target dự án được phép xoá) — gộp vào 1 switch.
             safe = method in _SAFE_METHODS
-            send_real = safe or (allow_mutations and method != "DELETE")
+            send_real = safe or allow_mutations
             body = bodies.get("%s %s" % (method, template.path_template)) if not safe else None
             for role, session in sessions.items():
                 if not send_real:
@@ -155,7 +155,7 @@ def main(argv=None) -> None:
     p.add_argument("--roles", required=True)
     p.add_argument("--max-endpoints", type=int, default=0)
     p.add_argument("--allow-mutations", action="store_true",
-                   help="gọi thật POST/PUT/PATCH (DELETE vẫn không) — CHỈ trên target được phép")
+                   help="gọi thật POST/PUT/PATCH/DELETE — CHỈ trên target ĐƯỢC PHÉP thêm/sửa/xoá")
     p.add_argument("--target-dir")
     args = p.parse_args(argv)
 

@@ -147,7 +147,7 @@ def _protected_ids(c, base, H, protect_emails):
     return prot
 
 
-def run_synth(run_dir, base, role, protect_emails=(), allow_delete=False,
+def run_synth(run_dir, base, role, protect_emails=(), allow_delete=True,
               max_mutations=100, dry_run=False):
     import httpx
 
@@ -206,9 +206,10 @@ def run_synth(run_dir, base, role, protect_emails=(), allow_delete=False,
         def _attempt(m, tmpl, pool, retry_mode=False):
             if _SKIP.search(tmpl):
                 return None
-            # DELETE: mặc định KHÔNG gọi (phá huỷ). Chỉ khi --allow-delete; và không bao
-            # giờ xoá tài khoản actor (/users). FIX-03: an toàn là mặc định.
-            if m == "DELETE" and (not allow_delete or "/users/{id}" in tmpl):
+            # DELETE: cho phép khi allow_delete (mặc định BẬT — target được phép xoá).
+            # Tài khoản ACTOR vẫn được bảo vệ qua _fill_path(protected) nên id đang đăng
+            # nhập không bị xoá (tránh tự khoá). --no-allow-delete để tắt hẳn.
+            if m == "DELETE" and not allow_delete:
                 stats["skipped_delete"] += 1
                 log.append({"method": m, "template": tmpl, "status": None, "via": "skip_delete"})
                 return None
@@ -335,8 +336,9 @@ def main(argv=None):
     p.add_argument("--base-url", required=True)
     p.add_argument("--role", default="admin")
     p.add_argument("--protect", default="", help="email các tài khoản actor (cách nhau dấu phẩy) KHÔNG được mutate")
-    p.add_argument("--allow-delete", action="store_true",
-                   help="cho phép gửi DELETE thật (mặc định TẮT — chỉ trên sandbox/được phép)")
+    p.add_argument("--allow-delete", action=argparse.BooleanOptionalAction, default=True,
+                   help="gửi DELETE thật (mặc định BẬT — target dự án được phép xoá; tài khoản "
+                        "actor vẫn được bảo vệ). --no-allow-delete cho target chỉ-đọc/không-xoá.")
     p.add_argument("--max-mutations", type=int, default=100,
                    help="trần số mutation THẬT gửi trong một lần chạy (mặc định 100)")
     p.add_argument("--dry-run", action="store_true",

@@ -377,11 +377,8 @@ def run_guess(run_dir, base_url, role, budget=240, active=False, candidates_file
                     if probing.api_get_verdict(*(pr or (None, "", 0)), baselines=get_base) == "api":
                         _record(path, path, pr[0], tag=tag)
                 elif not active:
-                    continue                 # method MUTATING -> chỉ khi --active
-                elif m == "DELETE":          # KHÔNG probe DELETE (phá huỷ) -> dùng method_oracle
-                    print("[BỎ QUA] DELETE %s: không probe (phá huỷ); dùng method_oracle." % path,
-                          file=sys.stderr)
-                else:                        # POST/PUT/PATCH — probe ĐÚNG method + baseline per-method
+                    continue                 # method MUTATING (gồm DELETE) -> chỉ khi --active
+                else:                        # POST/PUT/PATCH/DELETE — probe ĐÚNG method + baseline
                     pr = _method_probe(m, path)
                     if probing.api_post_verdict(*(pr or (None, "", 0)), baselines=_baseline_for(m)) == "api":
                         _record(path, path, pr[0], method=m, tag=tag)
