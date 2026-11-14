@@ -24,7 +24,7 @@ import re
 from urllib.parse import urljoin, urlsplit
 
 from apidiscovery import bodysynth, idpool
-from apidiscovery.httpkit import auth_header, classify
+from apidiscovery.httpkit import auth_header, classify, fetch_auth_fallback
 from apidiscovery.models.observation import ObservationRow
 from apidiscovery.runstore import RunStore
 from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
@@ -245,7 +245,8 @@ def run_synth(run_dir, base, role, protect_emails=(), allow_delete=False,
                 return None
             stats["mutations_sent"] += 1
             try:
-                r = c.request(m, url, json=body, headers=H)
+                # 401 (chain API ≠ cookie) -> tự thử Basic/Bearer từ creds đã lưu (P0).
+                r = fetch_auth_fallback(c, m, url, sess, json=body)
             except Exception:
                 return None
             audit.append({"method": m, "url": url, "status": r.status_code, "via": via})
@@ -262,7 +263,7 @@ def run_synth(run_dir, base, role, protect_emails=(), allow_delete=False,
                     nb.setdefault(f, _default_value(f, pool))   # dict-field -> {}, v.v.
                 _apply_error_hints(detail, nb)                  # enum: lấy giá trị hợp lệ từ lỗi
                 try:
-                    r = c.request(m, url, json=nb, headers=H)
+                    r = fetch_auth_fallback(c, m, url, sess, json=nb)
                 except Exception:
                     pass
             if retry_mode:
