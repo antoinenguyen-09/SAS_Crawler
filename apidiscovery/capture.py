@@ -13,6 +13,8 @@ Còn lại (xhr/fetch/document tới trang động, .php, /api, /rest…) -> b�
 
 from __future__ import annotations
 
+import json
+import re
 from urllib.parse import urlsplit
 
 # Đuôi tài nguyên tĩnh (không phải endpoint): giống extract._ASSET_EXT + vài loại nữa.
@@ -53,3 +55,33 @@ def is_capturable(url: str, host: str, resource_type: str | None = None,
     if is_static_asset(parts.path):
         return False
     return True
+
+
+# Endpoint identity cho protocol GHÉP-KÊNH (GraphQL/JSON-RPC): MỘT url mang NHIỀU thao
+# tác. Nếu chỉ key theo (method,url) thì 300 operation đổ dồn vào '(POST,/graphql)' và
+# ghi đè nhau (bench Saleor/lsFusion). Tách bằng #<kind>.<operationName>.
+_GQL_OP_RE = re.compile(r"\b(query|mutation|subscription)\s+([A-Za-z_][A-Za-z0-9_]*)")
+
+
+def graphql_op_key(url: str, post_data) -> str:
+    """url#<kind>.<op> cho request GraphQL (JSON body có query/operationName); else url.
+
+    Giữ danh tính thao tác để capture không gộp mất. Không phải GraphQL -> trả url gốc.
+    """
+    if not post_data or "graphql" not in url.lower():
+        return url
+    try:
+        payload = json.loads(post_data)
+    except Exception:
+        return url
+    if isinstance(payload, list) and payload:          # batched -> lấy op đầu
+        payload = payload[0]
+    if not isinstance(payload, dict):
+        return url
+    query = payload.get("query") or ""
+    m = _GQL_OP_RE.search(query)
+    kind = m.group(1).lower() if m else ("mutation" if "mutation" in query else "query")
+    name = payload.get("operationName") or (m.group(2) if m else None)
+    if not name:
+        return url
+    return "%s#%s.%s" % (url.split("#", 1)[0], kind, name)

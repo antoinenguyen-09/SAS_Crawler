@@ -45,10 +45,12 @@ class RecallEstimate(BaseModel):
     """
 
     observed_count: int = Field(description="S_obs: số endpoint đã thấy")
-    estimated_total: float = Field(description="N_hat: tổng TỐI THIỂU (cận dưới) ước lượng")
-    recall_optimistic: float = Field(
-        description="S_obs/N_hat — CẬN TRÊN (lạc quan) của recall thật, vì N_hat là cận dưới"
-    )
+    estimated_total: float | None = Field(
+        default=None, description="N_hat: tổng TỐI THIỂU (cận dưới); None nếu mẫu quá nhỏ")
+    recall_optimistic: float | None = Field(
+        default=None,
+        description="S_obs/N_hat — CẬN TRÊN (lạc quan); None khi overlap không đủ (f1<=1,f2=0) "
+                    "hoặc S_obs<5 — tránh 'recall 100%' giả do mẫu nhỏ")
     incidence: dict[int, int] = Field(
         default_factory=dict, description="f_k: số endpoint thấy bởi ĐÚNG k kênh (để kiểm chứng)"
     )

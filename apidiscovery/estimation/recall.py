@@ -36,6 +36,14 @@ class RecallEstimator:
         f1 = counts.get(1, 0)
         f2 = counts.get(2, 0)
 
+        # Chặn suy biến mẫu-nhỏ (bench lsFusion/Saleor): S_obs<5, hoặc ĐÚNG 1 singleton
+        # mà 0 doubleton (f1==1,f2==0 -> extra=0 -> 'recall 100%' GIẢ). f1==0 (bão hoà
+        # thật) với mẫu đủ lớn vẫn cho recall hợp lệ. Trả None, KHÔNG bịa con số.
+        if s_obs < 5 or (f1 == 1 and f2 == 0):
+            return RecallEstimate(
+                observed_count=s_obs, estimated_total=None, recall_optimistic=None,
+                incidence=counts, method="chao2_insufficient_overlap")
+
         if f2 > 0:
             extra = (f1 * f1) / (2 * f2)
         else:

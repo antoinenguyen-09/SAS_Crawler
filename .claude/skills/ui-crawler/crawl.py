@@ -25,7 +25,7 @@ import json
 from urllib.parse import urljoin, urlsplit
 
 from apidiscovery import bodysynth
-from apidiscovery.capture import is_capturable
+from apidiscovery.capture import graphql_op_key, is_capturable
 from apidiscovery.extract import extract_forms
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
@@ -334,7 +334,9 @@ def crawl(base_url, session, cfg, adapter=None, max_clicks=25, settle_ms=700,
                     body = req.post_data
                 except Exception:
                     body = None
-            captured.append({"method": req.method, "url": req.url,
+            # GraphQL/RPC: giữ danh tính thao tác (#mutation.X) để không gộp mất operation.
+            url = graphql_op_key(req.url, body)
+            captured.append({"method": req.method, "url": url,
                              "body": body, "crumb": crumb[0]})
             n = len(captured)
             if n % 50 == 0:                       # mốc tiến độ mỗi 50 request bắt được

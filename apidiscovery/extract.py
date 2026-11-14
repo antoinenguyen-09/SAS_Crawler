@@ -41,18 +41,29 @@ def _is_asset(path: str) -> bool:
 # minify (vd '/\|?*]/g,' là regex literal) — W7. KHÔNG gồm '{}' vì '${pid}' là nội suy
 # template-literal của endpoint THẬT (được giữ, chuẩn hoá sau).
 _JUNK_CHARS = set("\\|*`<>[] \t\n")
+# Rác JS bundle (bench Saleor): fragment HTML/SVG URL-encoded, và hash webpack/base64
+# ngắn hoa-thường-lẫn-lộn ('/PUjN6','/4bJkA') — KHÔNG phải endpoint.
+_ENCODED_JUNK_RE = re.compile(r"%(?:3c|3e|22|27)|</?(?:svg|path|div|span|html|g)\b", re.I)
+_SHORT_HASH_RE = re.compile(r"^/[A-Za-z0-9_-]{4,6}$")
 
 
 def _valid_literal_path(path: str) -> bool:
-    """Path literal (lớp 1) trông như endpoint THẬT? Loại rác regex/JS đã minify.
+    """Path literal (lớp 1) trông như endpoint THẬT? Loại rác regex/JS đã minify + Saleor.
 
-    Bỏ: chứa metachar regex ('\\ | * ` < > [ ]', khoảng trắng) — vd '/\\|?*]/g,' là
-    regex literal, không phải endpoint; rỗng hoặc chỉ '/'.
+    Bỏ: metachar regex ('\\ | * ` < > [ ]', whitespace); fragment HTML/SVG URL-encoded;
+    hash webpack ngắn hoa-thường-lẫn ('/PUjN6'); rỗng hoặc chỉ '/'.
     """
     bare = path.split("?", 1)[0].split("#", 1)[0]
     if not bare or bare == "/":
         return False
-    return not any(c in _JUNK_CHARS for c in bare)
+    if any(c in _JUNK_CHARS for c in bare):
+        return False
+    if _ENCODED_JUNK_RE.search(bare):
+        return False
+    if _SHORT_HASH_RE.match(bare) and any(c.isupper() for c in bare) \
+            and any(c.islower() or c.isdigit() for c in bare):
+        return False                               # /PUjN6, /4bJkA (hash) — không phải path
+    return True
 
 
 def _build_template(chain: str) -> str | None:

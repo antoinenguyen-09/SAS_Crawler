@@ -164,3 +164,18 @@ def test_extract_forms_field_meta_types_required():
     assert meta["csrf"]["type"] == "hidden" and meta["csrf"]["value"] == "tok123"
     assert meta["kind"]["type"] == "select" and meta["kind"]["options"] == ["a", "b"]
     assert meta["note"]["type"] == "textarea"
+
+
+# --- (Saleor) lọc rác JS bundle: SVG/encoded + hash webpack ngắn --------------
+
+def test_drops_encoded_svg_and_short_hash():
+    txt = 'a="/%3e%3c/svg%3e"; b="/PUjN6"; c="</svg>"; d="/api/real"; e="/users"'
+    got = extract_paths(txt)
+    assert "/api/real" in got and "/users" in got
+    assert "/PUjN6" not in got and "/%3e%3c/svg%3e" not in got
+
+
+def test_keeps_normal_short_lowercase_path():
+    # path ngắn nhưng thường (không hoa-thường-lẫn) -> GIỮ.
+    got = extract_paths('x="/me"; y="/v1/ok"')
+    assert "/me" in got and "/v1/ok" in got

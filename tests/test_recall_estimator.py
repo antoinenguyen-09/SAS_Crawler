@@ -48,17 +48,31 @@ def test_chao2_with_doubletons(est):
 
 
 def test_chao2_without_doubletons_uses_bias_corrected(est):
-    ctx = _ctx_with_channel_counts([1, 1])  # S=2, f1=2, f2=0
+    ctx = _ctx_with_channel_counts([1, 1, 1, 3, 3])  # S=5, f1=3, f2=0 (mẫu đủ lớn)
     r = est.estimate(ctx, method="chao2")
-    assert math.isclose(r.estimated_total, 2 + (2 * 1) / 2)  # 3
-    assert math.isclose(r.recall_optimistic, 2 / 3)
+    assert math.isclose(r.estimated_total, 5 + (3 * 2) / 2)  # 8
+    assert math.isclose(r.recall_optimistic, 5 / 8)
 
 
 def test_recall_one_when_no_uniques(est):
-    ctx = _ctx_with_channel_counts([2, 3, 2])  # f1=0 -> N_hat = S_obs
+    ctx = _ctx_with_channel_counts([2, 3, 2, 2, 3])  # S=5, f1=0 -> N_hat = S_obs
     r = est.estimate(ctx, method="chao2")
-    assert r.estimated_total == 3
-    assert r.recall_optimistic == 1.0
+    assert r.estimated_total == 5 and r.recall_optimistic == 1.0
+
+
+def test_small_sample_returns_insufficient(est):
+    # bench lsFusion: S_obs<5 -> KHÔNG bịa recall (tránh '100%' giả).
+    r = est.estimate(_ctx_with_channel_counts([1, 1]), method="chao2")
+    assert r.recall_optimistic is None and r.estimated_total is None
+    assert r.method == "chao2_insufficient_overlap" and r.observed_count == 2
+
+
+def test_single_singleton_no_doubleton_insufficient(est):
+    # f1==1,f2==0 với mẫu >=5 -> vẫn suy biến (extra=0 -> recall 100% giả).
+    r = est.estimate(_ctx_with_channel_counts([1, 2, 3, 2, 3]), method="chao2")  # f1=1,f2=2? no
+    # build f1=1,f2=0: 1 singleton + 4 thấy >=3 kênh
+    r = est.estimate(_ctx_with_channel_counts([1, 3, 3, 3, 3]), method="chao2")
+    assert r.recall_optimistic is None and r.method == "chao2_insufficient_overlap"
 
 
 def test_exclude_channel_drops_that_incidence(est):
