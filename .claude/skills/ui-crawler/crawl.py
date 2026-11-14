@@ -22,7 +22,7 @@ for _s in (sys.stdout, sys.stderr):
 import argparse
 import inspect
 import json
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 from apidiscovery.capture import is_capturable
 from apidiscovery.extract import extract_forms
