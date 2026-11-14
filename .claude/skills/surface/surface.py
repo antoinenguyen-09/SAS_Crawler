@@ -26,7 +26,7 @@ import random
 from urllib.parse import urljoin
 
 from apidiscovery import probing
-from apidiscovery.httpkit import auth_header
+from apidiscovery.httpkit import alt_auth_headers, auth_header
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
 
@@ -88,8 +88,14 @@ def run(run_dir, base_url, role, budget=220):
     live_mounts, resources_found, tried = [], [], 0
     with httpx.Client(timeout=10, follow_redirects=False) as c:
         def _get(path):
+            url = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
             try:
-                r = c.get(urljoin(base_url.rstrip("/") + "/", path.lstrip("/")), headers=H)
+                r = c.get(url, headers=H)
+                if r.status_code == 401:             # 401 -> thử Basic/Bearer (lsFusion W3)
+                    for alt in alt_auth_headers(sess or {}):
+                        r = c.get(url, headers=alt)
+                        if r.status_code != 401:
+                            break
             except Exception:
                 return None
             return (r.status_code, r.headers.get("content-type", ""), len(r.content))

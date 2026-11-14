@@ -19,7 +19,7 @@ import re
 from urllib.parse import urljoin, urlsplit
 
 from apidiscovery import idpool
-from apidiscovery.httpkit import auth_header, classify
+from apidiscovery.httpkit import auth_header, classify, fetch_auth_fallback
 from apidiscovery.models.observation import ObservationRow, Outcome
 from apidiscovery.runstore import RunStore
 from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
@@ -127,8 +127,9 @@ def run_probe(run_dir, base_url, roles, max_endpoints, id_hints=None,
                     n += 1
                     continue
                 try:
-                    resp = client.request(method, call_url, headers=auth_header(session),
-                                          json=body if method not in _SAFE_METHODS else None)
+                    # 401 -> thử lại Basic/Bearer (chain API ≠ cookie, bài học lsFusion W3).
+                    resp = fetch_auth_fallback(client, method, call_url, session,
+                        json=body if method not in _SAFE_METHODS else None)
                 except Exception:
                     continue
                 table.add(ObservationRow(

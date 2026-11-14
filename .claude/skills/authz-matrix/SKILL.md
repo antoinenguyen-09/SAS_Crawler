@@ -33,6 +33,12 @@ MSYS_NO_PATHCONV=1 python .claude/skills/authz-matrix/method_oracle.py --run-dir
 Method mới → endpoints.json (`source_note=method-oracle:allow`). App KHÔNG trả Allow (vd trả
 405 trơn) → kênh này mỏng, +0 (đúng, không phải lỗi) — dựa vào `guess --active` thay thế.
 
+## Auth-chain fallback (bài học lsFusion — một chain auth là MỘT phần API surface)
+App doanh nghiệp tách **cookie (UI)** vs **Basic/Bearer (API)**: cùng creds nhưng chain API
+**từ chối cookie → 401**. Probe nay gặp **401 tự thử lại Basic** (và Bearer nếu có), dùng creds
+đã lưu ở session (`session.basic`, set lúc login). Zero-risk (retry chỉ-đọc) — lật endpoint
+401-vì-sai-chain thành 200/403 THẬT. Áp cho authz-matrix, surface, guess (toán `httpkit.fetch_auth_fallback`, test).
+
 ## Phán đoán (việc của BẠN)
 - **precond_fail vs denied**: 409/"chưa thanh toán" là **precondition**, không phải thiếu
   quyền (§4.2) → giao skill `error-mining` + `seeding`. Đừng ghi nhầm vào ma trận.

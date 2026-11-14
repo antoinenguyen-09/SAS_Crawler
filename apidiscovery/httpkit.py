@@ -176,6 +176,49 @@ def build_cookie_session(cookies: dict, token: str | None = None,
     return sess
 
 
+def basic_auth_header(username: str, secret: str) -> dict:
+    """Header `Authorization: Basic base64(user:secret)` (chain API dùng Basic, không cookie)."""
+    import base64
+    tok = base64.b64encode(("%s:%s" % (username or "", secret or "")).encode()).decode()
+    return {"Authorization": "Basic " + tok}
+
+
+def alt_auth_headers(session: dict) -> list:
+    """Header xác thực THAY THẾ để thử lại khi 401 (bài học lsFusion: chain API từ chối
+    cookie nhưng chấp nhận Basic/Bearer với CÙNG creds). Mỗi phần tử là bộ header đầy đủ
+    (extra_headers + credential thay thế), KHÔNG kèm cookie/bearer gốc.
+
+    session['basic'] = 'Basic <b64>' (lưu lúc login); session['alt_bearer'] = token JWT
+    (vd lấy từ /exec?action=getAuthToken). Rỗng nếu không có creds thay thế.
+    """
+    extra = {str(k): str(v) for k, v in (session.get("extra_headers") or {}).items()}
+    out = []
+    if session.get("basic"):
+        out.append({**extra, "Authorization": session["basic"]})
+    if session.get("alt_bearer"):
+        out.append({**extra, "Authorization": "Bearer " + session["alt_bearer"]})
+    return out
+
+
+def fetch_auth_fallback(client, method: str, url: str, session: dict, **kw):
+    """Gọi HTTP với xác thực CHÍNH; nếu 401 thì thử lại từng xác thực THAY THẾ (Basic/Bearer).
+
+    Zero-risk: chỉ thử lại (idempotent cho GET); lật endpoint 401-vì-sai-chain thành
+    200/403 thật. `client` duck-typed (httpx.Client). Trả response cuối.
+    """
+    r = client.request(method, url, headers=auth_header(session), **kw)
+    if getattr(r, "status_code", None) != 401:
+        return r
+    for alt in alt_auth_headers(session):
+        try:
+            r2 = client.request(method, url, headers=alt, **kw)
+        except Exception:
+            continue
+        if getattr(r2, "status_code", None) != 401:
+            return r2
+    return r
+
+
 def auth_header(session: dict) -> dict:
     """Header xác thực từ session: Bearer (nếu token) + Cookie (nếu cookies) + extra.
 

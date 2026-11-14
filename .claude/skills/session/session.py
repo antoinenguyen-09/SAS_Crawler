@@ -16,9 +16,9 @@ for _s in (sys.stdout, sys.stderr):
 import argparse
 import json
 
-from apidiscovery.httpkit import (build_cookie_session, build_oauth2_form, build_session,
-                                  cookies_from_storage_state, extract_token, render_template,
-                                  token_from_storage_state, totp_code)
+from apidiscovery.httpkit import (basic_auth_header, build_cookie_session, build_oauth2_form,
+                                  build_session, cookies_from_storage_state, extract_token,
+                                  render_template, token_from_storage_state, totp_code)
 from apidiscovery.runstore import RunStore
 
 
@@ -241,6 +241,10 @@ def main(argv=None) -> None:
                 via = "browser(fallback)"
             else:
                 raise
+    # Lưu Basic (từ CÙNG creds) để probe thử lại khi 401 — chain API thường từ chối
+    # cookie nhưng chấp nhận Basic (bài học lsFusion). An toàn: nằm trong runs/ (gitignore).
+    if secret and not session.get("basic"):
+        session["basic"] = basic_auth_header(args.username, secret)["Authorization"]
     store = RunStore(args.run_dir)
     store.save_session(args.role, session)
 

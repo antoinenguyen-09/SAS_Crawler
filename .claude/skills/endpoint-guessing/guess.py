@@ -25,7 +25,7 @@ import json
 from urllib.parse import urljoin, urlsplit
 
 from apidiscovery import globalkb, idpool, probing
-from apidiscovery.httpkit import auth_header
+from apidiscovery.httpkit import auth_header, fetch_auth_fallback
 from apidiscovery.models.endpoint import Channel, Endpoint, Method
 from apidiscovery.runstore import RunStore
 from apidiscovery.skills.endpoint_normalizer import EndpointNormalizer
@@ -303,9 +303,10 @@ def run_guess(run_dir, base_url, role, budget=240, active=False, candidates_file
     import random
     with httpx.Client(timeout=10, follow_redirects=False) as c:
         def _get(concrete):
-            """GET -> (status, content_type, body_len); None nếu lỗi/429-stop."""
+            """GET -> (status, content_type, body_len); None nếu lỗi/429-stop. 401->Basic/Bearer."""
             try:
-                r = c.get(urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")), headers=H)
+                r = fetch_auth_fallback(c, "GET",
+                    urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")), sess)
             except Exception:
                 return None
             if r.status_code == 429:
@@ -322,10 +323,10 @@ def run_guess(run_dir, base_url, role, budget=240, active=False, candidates_file
                 get_base.append(probing.make_fingerprint(*rb))
 
         def _post(concrete):
-            """POST {} -> (status, ct, body_len); None nếu lỗi/429."""
+            """POST {} -> (status, ct, body_len); None nếu lỗi/429. 401->Basic/Bearer."""
             try:
-                r = c.post(urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")),
-                           headers=H, json={})
+                r = fetch_auth_fallback(c, "POST",
+                    urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")), sess, json={})
             except Exception:
                 return None
             if r.status_code == 429:
@@ -334,10 +335,10 @@ def run_guess(run_dir, base_url, role, budget=240, active=False, candidates_file
             return (r.status_code, r.headers.get("content-type", ""), len(r.content))
 
         def _method_probe(method, concrete):
-            """Gửi ĐÚNG method (POST/PUT/PATCH) -> (status, ct, len). None nếu lỗi/429."""
+            """Gửi ĐÚNG method (POST/PUT/PATCH) -> (status, ct, len). None nếu lỗi/429. 401->alt."""
             try:
-                r = c.request(method, urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")),
-                              headers=H, json={})
+                r = fetch_auth_fallback(c, method,
+                    urljoin(base_url.rstrip("/") + "/", concrete.lstrip("/")), sess, json={})
             except Exception:
                 return None
             if r.status_code == 429:
