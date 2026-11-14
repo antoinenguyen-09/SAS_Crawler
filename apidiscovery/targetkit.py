@@ -28,7 +28,11 @@ _DEFAULT_NAV_SELECTORS = [
 
 
 class TargetConfig(BaseModel):
-    """Núm site-specific đã biết. Bền ở runs/<slug>/target.json."""
+    """Núm site-specific đã biết. Bền ở runs/<slug>/target.json.
+
+    Các field dưới là nơi vòng tự-cải-tiến (learn/autotune.py) GHI LẠI cái học được
+    cho target — KHÔNG đụng core skills. Lần chạy sau nạp tự động.
+    """
 
     token_ls_key: str = "token"
     nav_selectors: list[str] = Field(default_factory=lambda: list(_DEFAULT_NAV_SELECTORS))
@@ -36,6 +40,15 @@ class TargetConfig(BaseModel):
         default_factory=list,
         description="Mẫu phân đoạn ID riêng của site, vd 'req_', 'ord-' (để template hoá)",
     )
+    # --- auto-tuned per-target (vòng tự cải tiến ghi vào, không phải core) ---
+    mounts: list[str] = Field(default_factory=list,
+                              description="Mount API sống đã phát hiện (surface) — seed cho lần sau")
+    domains: list[str] = Field(default_factory=list,
+                               description="Domain graph khớp (app đa-bề-mặt có thể >1) — chạy từng cái")
+    domain_vars: dict[str, str] = Field(default_factory=dict,
+                                        description="Giá trị thật để điền graph (owner/repo/user…)")
+    extra_headers: dict[str, str] = Field(default_factory=dict,
+                                          description="Header bắt buộc (chống-CSRF…) suy từ quan sát")
     login_recipe: str | None = None
     notes: str | None = None
 

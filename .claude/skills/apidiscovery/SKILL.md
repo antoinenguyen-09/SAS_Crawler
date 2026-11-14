@@ -168,10 +168,27 @@ python .claude/skills/reporter/report.py   --run-dir "$RUN_DIR" --base-url <URL>
 `recall_optimistic` = **CẬN TRÊN** (N_hat là tổng tối thiểu) — số thật thường THẤP hơn;
 xem thêm `recall_blackbox_no_introspection` (năng lực khi KHÔNG có openapi = bài toán thật).
 
-## 7. VÒNG LẶP tới bão hoà (control-loop §3.3)
-Lặp **3→6**. Dừng khi **endpoint-mới/vòng ≈ 0** VÀ recall không tăng. Nếu recall thấp /
-overlap kênh thấp (skill `coverage-reconciler`) → còn nhiều chưa thấy → chạy thêm kênh /
-guess tiếp. Mỗi vòng ghi chú kênh nào còn ra endpoint để ưu tiên.
+## 7. VÒNG LẶP TỰ-CẢI-TIẾN tới bão hoà (control-loop §3.3)
+KHÔNG chỉ đề xuất — **ÁP DỤNG NGAY** cải tiến per-target rồi lặp. Mỗi vòng:
+1. Chạy discovery (3→6): harvest · surface · crawl · **5b domain graph** (mỗi domain trong
+   `target.json.domains`) · guess · (nếu được phép) synth · authz · reporter.
+2. `learn` → `knowledge.json` (body 2xx, endpoint xác nhận, guess hit).
+3. **`autotune`** → ĐỌC `endpoints.json`+`surface.json`, suy + GHI vào `runs/<slug>/target.json`
+   (`id_hints`, `mounts`, `domains`, `domain_vars`) — **cải tiến lưu ở THƯ MỤC TARGET, KHÔNG
+   đụng core**. Lần sau nạp tự động → tốt hơn.
+```bash
+MSYS_NO_PATHCONV=1 python .claude/skills/learn/autotune.py --run-dir "$RUN_DIR" --max-no-new 5
+# in "=> CONTINUE" (exit 0) hoặc "=> STOP" (exit 3); lịch sử ở runs/<slug>/loop_state.json
+```
+4. Đọc quyết định: **CONTINUE** → chạy vòng mới (dùng target.json đã cập nhật: mounts/domains/
+   vars mới). **STOP** → kết thúc.
+
+**ĐIỀU KIỆN DỪNG** (autotune tự quyết): (a) **>5 vòng liên tiếp không ra API mới** (bão hoà),
+hoặc (b) **0 API mới VÀ không còn tinh chỉnh nào áp được** (hết khả năng cải tiến).
+`--max-no-new` đổi ngưỡng (mặc định 5). Không bao giờ lặp vô hạn.
+
+> Cải tiến CORE generic vẫn qua `lessons.md` (người duyệt). Cải tiến RIÊNG target → autotune
+> ghi thẳng `target.json` (không cần duyệt — chỉ ảnh hưởng target đó).
 
 ## 8. coverage-reconciler + (tuỳ chọn) chấm điểm
 - `coverage-reconciler`: nâng tin cậy endpoint ≥2 kênh; liệt kê shadow/zombie API →

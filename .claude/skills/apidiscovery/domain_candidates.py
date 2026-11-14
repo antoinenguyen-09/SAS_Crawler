@@ -79,7 +79,13 @@ def run(run_dir, domain, mount, rest, var_overrides, graph_path=None, id_values=
             "basehead": "main...main", "user2": "", "email": "user@example.com",
             "filepath": "README.md", "type": "generic"}
     subs.update(corpus_defaults(run_dir))
-    subs.update(var_overrides)
+    # Giá trị đã HỌC per-target (autotune ghi vào target.json.domain_vars) — vòng tự-cải-tiến.
+    try:
+        tj = json.loads(pathlib.Path(run_dir).parent.joinpath("target.json").read_text(encoding="utf-8"))
+        subs.update({k: v for k, v in (tj.get("domain_vars") or {}).items() if v})
+    except Exception:
+        pass
+    subs.update(var_overrides)                       # --var vẫn ưu tiên cao nhất
     # {org} mặc định = {owner}
     subs.setdefault("org", subs.get("owner", ""))
     subs.setdefault("owner", subs.get("org", ""))
